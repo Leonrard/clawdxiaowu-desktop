@@ -5,6 +5,11 @@ function Sidebar({ tasks, currentTask, onSelectTask, onNewTask }) {
   const todayTasks = tasks.filter(t => t.group === 'today');
   const historyTasks = tasks.filter(t => t.group === 'history');
 
+  // 获取文件管理器 URL
+  const fileManagerUrl = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? 'http://localhost:3000/'
+    : `http://${window.location.hostname}:3000/`;
+
   const TaskGroup = ({ title, taskList }) => (
     <div className="task-group">
       <div className="task-group-title">{title}</div>
@@ -40,10 +45,33 @@ function Sidebar({ tasks, currentTask, onSelectTask, onNewTask }) {
           <span>新建任务</span>
         </button>
       </div>
+      
       <div className="task-list">
         <TaskGroup title="进行中" taskList={inProgressTasks} />
         <TaskGroup title="今日完成" taskList={todayTasks} />
         <TaskGroup title="历史记录" taskList={historyTasks} />
+      </div>
+      
+      <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
+        <a 
+          href={fileManagerUrl} 
+          target="_blank" 
+          rel="noopener noreferrer"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '12px',
+            background: 'var(--bg-hover)',
+            borderRadius: '8px',
+            color: 'var(--text-primary)',
+            textDecoration: 'none',
+            fontSize: '14px'
+          }}
+        >
+          <span>📁</span>
+          <span>文件管理器</span>
+        </a>
       </div>
     </aside>
   );
