@@ -1,0 +1,241 @@
+import React, { useState, useRef, useEffect } from 'react';
+
+// 使用当前域名，自动适应开发/生产环境
+const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ? 'http://localhost:5000/api'
+  : `${window.location.protocol}//${window.location.hostname}:5000/api`;
+
+function ContentArea({ task }) {
+  const [messages, setMessages] = useState([
+    {
+      id: 1,
+      role: 'assistant',
+      content: '你好！我是你的AI助手。我可以帮你完成各种任务，比如：\n\n📁 整理文件\n📊 分析数据\n📝 创作内容\n📄 处理文档\n\n请上传文件或直接告诉我你需要什么帮助！'
+    }
+  ]);
+  const [input, setInput] = useState('');
+  const [attachments, setAttachments] = useState([]);
+  const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  // 获取任务消息
+  useEffect(() => {
+    if (task?.id) {
+      fetch(`${API_BASE}/tasks/${task.id}/messages`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && data.messages.length > 0) {
+            setMessages(data.messages);
+          }
+        })
+        .catch(console.error);
+    }
+  }, [task?.id]);
+
+  const quickActions = [
+    { icon: '📁', label: '文件整理', action: '请帮我整理桌面文件，按照类型分类归档' },
+    { icon: '✍️', label: '内容创作', action: '请帮我创作一篇关于AI技术发展的文章' },
+    { icon: '📄', label: '文档处理', action: '请帮我处理这份PDF文档，提取关键信息' },
+    { icon: '🔍', label: '全球调研', action: '请帮我调研全球十大AI公司的发展前景' },
+    { icon: '📊', label: '生成PPT', action: '请帮我制作一个关于技术趋势的PPT演示文稿' }
+  ];
+
+  const handleQuickAction = (action) => {
+    setInput(action);
+    document.querySelector('.message-input')?.focus();
+  };
+
+  const handleFileSelect = async (e) => {
+    const files = Array.from(e.target.files);
+    setAttachments(prev => [...prev, ...files]);
+  };
+
+  const removeFile = (fileName) => {
+    setAttachments(prev => prev.filter(f => f.name !== fileName));
+  };
+
+  const handleSend = async () => {
+    if (!input.trim() && attachments.length === 0) return;
+
+    const userMessage = {
+      id: Date.now(),
+      role: 'user',
+      content: input
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setInput('');
+    setIsTyping(true);
+
+    try {
+      // 1. 先上传所有文件
+      let uploadedFiles = [];
+      
+      if (attachments.length > 0) {
+        const formData = new FormData();
+        attachments.forEach(file => {
+          formData.append('files', file);
+        });
+
+        const uploadRes = await fetch(`${API_BASE}/upload`, {
+          method: 'POST',
+          body: formData
+        });
+
+        const uploadData = await uploadRes.json();
+        if (uploadData.success) {
+          uploadedFiles = uploadData.files.map(f => ({
+            name: f.originalname || f.filename,
+            path: f.path
+          }));
+          console.log('文件上传成功:', uploadedFiles);
+        }
+      }
+
+      // 2. 发送消息（包含文件路径）
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: input,
+          taskId: task?.id,
+          files: uploadedFiles
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+
+      const data = await res.json();
+      console.log('响应数据:', data);
+
+      const aiMessage = {
+        id: Date.now() + 1,
+        role: 'assistant',
+        content: data.response || '收到！我已经理解你的需求。'
+      };
+      setMessages(prev => [...prev, aiMessage]);
+      
+      // 3. 清空附件
+      setAttachments([]);
+      
+    } catch (error) {
+      console.error('发送失败:', error);
+      const aiMessage = {
+        id: Date.now() + 1,
+        role: 'assistant',
+        content: '抱歉，处理你的请求时出了点问题，请重试。错误信息：' + error.message
+      };
+      setMessages(prev => [...prev, aiMessage]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  return (
+    <div className="content-area">
+      <div className="messages-container">
+        {messages.map(msg => (
+          <div key={msg.id} className={`message ${msg.role}`}>
+            <div className="message-avatar">
+              {msg.role === 'assistant' ? '🤖' : '👤'}
+            </div>
+            <div className="message-content">
+              {msg.content.split('\n').map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
+          </div>
+        ))}
+        {isTyping && (
+          <div className="message assistant">
+            <div className="message-avatar">🤖</div>
+            <div className="message-content">
+              <p>正在思考...</p>
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {attachments.length > 0 && (
+        <div className="attachments-preview">
+          {attachments.map((file, index) => (
+            <div key={index} className="attachment-item">
+              <span>📎</span>
+              <span>{file.name}</span>
+              <button 
+                className="attachment-remove"
+                onClick={() => removeFile(file.name)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="input-area">
+        <div className="quick-actions">
+          {quickActions.map((item, index) => (
+            <button 
+              key={index}
+              className="quick-action-btn"
+              onClick={() => handleQuickAction(item.action)}
+            >
+              <span>{item.icon}</span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="input-container">
+          <input
+            type="file"
+            className="file-input"
+            id="fileInput"
+            multiple
+            onChange={handleFileSelect}
+          />
+          <label htmlFor="fileInput" className="file-upload-btn">
+            📎
+          </label>
+          <div className="input-wrapper">
+            <textarea
+              className="message-input"
+              placeholder="输入你的任务要求，或描述你需要的帮助..."
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              rows={1}
+            />
+          </div>
+          <button 
+            className="send-btn"
+            onClick={handleSend}
+            disabled={!input.trim() && attachments.length === 0}
+          >
+            ➤
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default ContentArea;

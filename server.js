@@ -1,0 +1,372 @@
+import express from 'express';
+import cors from 'cors';
+import multer from 'multer';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import fs from 'fs';
+import { MongoClient, ObjectId } from 'mongodb';
+import { parseDocument } from './documentParser.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = 5000;
+
+// MongoDB 连接配置
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
+const DB_NAME = 'ai_agent_workspace';
+
+let db;
+let mongoClient;
+
+// 中间件
+app.use(cors());
+app.use(express.json());
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// 确保上传目录存在
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+// 配置 multer 用于文件上传
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({ storage });
+
+// 连接 MongoDB
+async function connectDB() {
+  try {
+    mongoClient = new MongoClient(MONGODB_URI);
+    await mongoClient.connect();
+    db = mongoClient.db(DB_NAME);
+    console.log('✅ MongoDB 连接成功');
+    
+    // 创建索引
+    await db.collection('tasks').createIndex({ createdAt: -1 });
+    await db.collection('messages').createIndex({ taskId: 1, createdAt: 1 });
+    
+    return true;
+  } catch (error) {
+    console.error('❌ MongoDB 连接失败:', error.message);
+    console.log('⚠️  将使用内存模式运行');
+    return false;
+  }
+}
+
+// 初始化默认数据
+async function initDefaultData() {
+  const count = await db.collection('tasks').countDocuments();
+  if (count === 0) {
+    const defaultTasks = [
+      {
+        title: '分析销售数据报表',
+        status: 'progress',
+        group: 'in_progress',
+        createdAt: new Date(Date.now() - 10 * 60 * 1000)
+      },
+      {
+        title: '整理下载文件夹',
+        status: 'progress',
+        group: 'in_progress',
+        createdAt: new Date(Date.now() - 30 * 60 * 1000)
+      },
+      {
+        title: '生成旅行攻略PDF',
+        status: 'completed',
+        group: 'today',
+        createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000)
+      },
+      {
+        title: '整理桌面文件',
+        status: 'completed',
+        group: 'today',
+        createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000)
+      },
+      {
+        title: '制作PPT演示文稿',
+        status: 'completed',
+        group: 'history',
+        createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000)
+      },
+      {
+        title: '调研报告生成',
+        status: 'error',
+        group: 'history',
+        createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000)
+      }
+    ];
+    await db.collection('tasks').insertMany(defaultTasks);
+    console.log('📦 初始化数据已插入');
+  }
+}
+
+// ============ API 接口 ============
+
+// 获取任务列表
+app.get('/api/tasks', async (req, res) => {
+  try {
+    if (!db) {
+      return res.json({ success: true, tasks: [] });
+    }
+    const tasks = await db.collection('tasks')
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+    
+    // 格式化时间
+    const formattedTasks = tasks.map(task => ({
+      ...task,
+      _id: task._id.toString(),
+      time: formatTimeAgo(task.createdAt)
+    }));
+    
+    res.json({ success: true, tasks: formattedTasks });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 创建新任务
+app.post('/api/tasks', async (req, res) => {
+  try {
+    const { title } = req.body;
+    const task = {
+      title: title || '新任务',
+      status: 'pending',
+      group: 'in_progress',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    
+    if (db) {
+      const result = await db.collection('tasks').insertOne(task);
+      task._id = result.insertedId;
+    }
+    
+    res.json({ success: true, task: { ...task, time: '刚刚' } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 更新任务
+app.put('/api/tasks/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+    
+    if (db) {
+      await db.collection('tasks').updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { ...updates, updatedAt: new Date() } }
+      );
+    }
+    
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 删除任务
+app.delete('/api/tasks/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (db) {
+      await db.collection('tasks').deleteOne({ _id: new ObjectId(id) });
+    }
+    
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 获取任务消息
+app.get('/api/tasks/:id/messages', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (db) {
+      const messages = await db.collection('messages')
+        .find({ taskId: id })
+        .sort({ createdAt: 1 })
+        .toArray();
+      
+      const formattedMessages = messages.map(m => ({
+        ...m,
+        _id: m._id.toString()
+      }));
+      
+      return res.json({ success: true, messages: formattedMessages });
+    }
+    
+    res.json({ success: true, messages: [] });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 发送消息
+app.post('/api/chat', async (req, res) => {
+  try {
+    const { message, taskId, files } = req.body;
+    
+    // 解析附件内容
+    let attachmentContent = '';
+    let parsedFiles = [];
+    
+    if (files && files.length > 0) {
+      for (const file of files) {
+        // 检查是否是已上传的文件（包含路径）
+        if (file.path && fs.existsSync(file.path)) {
+          try {
+            const parsed = await parseDocument(file.path);
+            attachmentContent += parsed.content;
+            parsedFiles.push({
+              name: file.name,
+              type: parsed.type,
+              parsed: true
+            });
+            console.log(`📄 已解析附件: ${file.name}`);
+          } catch (parseError) {
+            console.error(`解析附件失败 ${file.name}:`, parseError.message);
+            parsedFiles.push({
+              name: file.name,
+              type: '解析失败',
+              error: parseError.message
+            });
+          }
+        }
+      }
+    }
+    
+    // 构建完整的用户消息（包含附件内容）
+    const fullMessage = message + attachmentContent;
+    
+    // 保存用户消息
+    if (db && taskId) {
+      await db.collection('messages').insertOne({
+        taskId,
+        role: 'user',
+        content: message,
+        files: parsedFiles.length > 0 ? parsedFiles : files,
+        createdAt: new Date()
+      });
+    }
+    
+    // 调用 Clawdbot Agent 处理
+    let response;
+    try {
+      const { execSync } = await import('child_process');
+      
+      // 使用固定会话 ID 复用会话（更快）
+      const command = `clawdbot agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullMessage)} --json --timeout 60`;
+      console.log('🤖 调用 Clawdbot Agent...');
+      
+      const result = execSync(command, {
+        encoding: 'utf-8',
+        timeout: 90000,
+        maxBuffer: 50 * 1024 * 1024
+      });
+      
+      const aiData = JSON.parse(result);
+      
+      // 解析 Clawdbot 返回格式
+      if (aiData && aiData.payloads && aiData.payloads.length > 0) {
+        response = aiData.payloads[0].text || `收到！我已经理解你的需求。`;
+      } else {
+        response = `收到！我已经理解你的需求。`;
+      }
+      
+      console.log('✅ Agent 处理完成');
+    } catch (aiError) {
+      console.error('Clawdbot调用失败:', aiError.message);
+      response = `收到！我已经理解你的需求。\n\n`;
+      if (parsedFiles.length > 0) {
+        response += `已解析 ${parsedFiles.length} 个附件。\n`;
+      }
+      response += `正在处理中，请稍候...`;
+    }
+    
+    // 保存AI回复
+    if (db && taskId) {
+      await db.collection('messages').insertOne({
+        taskId,
+        role: 'assistant',
+        content: response,
+        createdAt: new Date()
+      });
+    }
+    
+    res.json({ success: true, response, parsedFiles });
+  } catch (error) {
+    console.error('处理消息失败:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 文件上传API
+app.post('/api/upload', upload.array('files'), async (req, res) => {
+  try {
+    const files = req.files.map(file => ({
+      filename: file.filename,
+      originalname: file.originalname,
+      path: file.path,
+      size: file.size
+    }));
+    
+    res.json({ success: true, files });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 辅助函数：格式化时间
+function formatTimeAgo(date) {
+  const now = new Date();
+  const diff = now - new Date(date);
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
+
+  if (minutes < 1) return '刚刚';
+  if (minutes < 60) return `${minutes}分钟前`;
+  if (hours < 24) return `${hours}小时前`;
+  if (days === 1) return '昨天';
+  return `${days}天前`;
+}
+
+// 启动服务器
+async function start() {
+  // 连接数据库
+  await connectDB();
+  
+  if (db) {
+    await initDefaultData();
+  }
+
+  app.listen(PORT, () => {
+    console.log(`🚀 Server running on http://localhost:${PORT}`);
+    console.log(`📁 File uploads available at http://localhost:${PORT}/uploads`);
+    if (db) {
+      console.log(`🗄️  MongoDB connected: ${DB_NAME}`);
+    } else {
+      console.log(`⚠️  MongoDB 未连接，使用内存模式`);
+    }
+  });
+}
+
+start();
