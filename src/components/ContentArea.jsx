@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import Markdown from 'react-markdown';
 
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -157,9 +158,7 @@ function ContentArea({ task }) {
               {msg.role === 'assistant' ? '🤖' : '👤'}
             </div>
             <div className="message-content">
-              {msg.content.split('\n').map((line, i) => (
-                <p key={i}>{line}</p>
-              ))}
+              <Markdown>{msg.content}</Markdown>
             </div>
           </div>
         ))}
