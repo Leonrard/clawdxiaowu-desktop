@@ -7,13 +7,14 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
   : `${window.location.protocol}//${window.location.hostname}:5000/api`;
 
 function ContentArea({ task }) {
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      role: 'assistant',
-      content: '你好！我是你的AI助手。我可以帮你完成各种任务，比如：\n\n📁 整理文件\n📊 分析数据\n📝 创作内容\n📄 处理文档\n\n请上传文件或直接告诉我你需要什么帮助！'
-    }
-  ]);
+  // 初始状态根据是否有任务来决定
+  const initialMessages = task ? [] : [{
+    id: 1,
+    role: 'assistant',
+    content: '你好！我是你的AI助手。我可以帮你完成各种任务，比如：\n\n📁 整理文件\n📊 分析数据\n📝 创作内容\n📄 处理文档\n\n请上传文件或直接告诉我你需要什么帮助！'
+  }];
+  
+  const [messages, setMessages] = useState(initialMessages);
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -30,16 +31,37 @@ function ContentArea({ task }) {
   // 获取任务消息
   useEffect(() => {
     if (task?.id) {
+      // 清空当前消息，显示加载状态
+      setMessages([]);
+      setIsTyping(true);
+      
       fetch(`${API_BASE}/tasks/${task.id}/messages`)
         .then(res => res.json())
         .then(data => {
           if (data.success && data.messages.length > 0) {
             setMessages(data.messages);
+          } else {
+            // 没有历史消息，显示空状态提示
+            setMessages([{
+              id: 1,
+              role: 'assistant',
+              content: `任务："${task.title}"\n\n暂无历史消息，开始新的对话吧！`
+            }]);
           }
         })
-        .catch(console.error);
+        .catch(error => {
+          console.error('获取消息失败:', error);
+          setMessages([{
+            id: 1,
+            role: 'assistant',
+            content: `任务："${task.title}"\n\n消息加载失败，请重试。`
+          }]);
+        })
+        .finally(() => {
+          setIsTyping(false);
+        });
     }
-  }, [task?.id]);
+  }, [task?.id, task?.title]);
 
   const quickActions = [
     { icon: '📁', label: '文件整理', action: '请帮我整理桌面文件，按照类型分类归档' },
