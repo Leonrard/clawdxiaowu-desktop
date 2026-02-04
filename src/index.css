@@ -1169,3 +1169,86 @@ body {
   text-decoration: line-through;
   color: var(--text-secondary);
 }
+
+/* 任务项底部 */
+.task-item-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+
+/* 任务操作按钮 */
+.task-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.task-item:hover .task-actions {
+  opacity: 1;
+}
+
+.task-action-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition: all 0.2s;
+}
+
+.task-action-btn:hover {
+  background: var(--bg-hover);
+}
+
+.task-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+/* 任务编辑表单 */
+.task-edit-form {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.task-edit-input {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--primary);
+  border-radius: 4px;
+  background: var(--bg-dark);
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+
+.task-edit-save,
+.task-edit-cancel {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.task-edit-save {
+  background: var(--success);
+  color: white;
+}
+
+.task-edit-cancel {
+  background: var(--error);
+  color: white;
+}

@@ -36,6 +36,9 @@ function App() {
     fetchTasks();
   }, []);
 
+  // 获取任务ID（兼容 id 和 _id）
+  const getTaskId = (task) => task.id || task._id;
+
   const handleSelectTask = (task) => {
     setCurrentTask(task);
     setIsMobileTaskPanelOpen(false);
@@ -52,7 +55,7 @@ function App() {
       if (data.success) {
         const newTask = {
           ...data.task,
-          id: data.task._id,
+          id: getTaskId(data.task),
           group: 'in_progress',
           status: 'pending'
         };
@@ -62,6 +65,23 @@ function App() {
       }
     } catch (error) {
       console.error('创建任务失败:', error);
+    }
+  };
+
+  // 处理任务更新
+  const handleTaskUpdate = (updatedTask) => {
+    setTasks(tasks.map(t => getTaskId(t) === getTaskId(updatedTask) ? { ...t, title: updatedTask.title } : t));
+    if (currentTask && getTaskId(currentTask) === getTaskId(updatedTask)) {
+      setCurrentTask({ ...currentTask, title: updatedTask.title });
+    }
+  };
+
+  // 处理任务删除
+  const handleTaskDelete = (deletedTaskId) => {
+    const newTasks = tasks.filter(t => getTaskId(t) !== deletedTaskId);
+    setTasks(newTasks);
+    if (currentTask && getTaskId(currentTask) === deletedTaskId) {
+      setCurrentTask(newTasks.length > 0 ? newTasks[0] : null);
     }
   };
 
@@ -84,6 +104,8 @@ function App() {
         currentTask={currentTask}
         onSelectTask={handleSelectTask}
         onNewTask={handleNewTask}
+        onTaskUpdate={handleTaskUpdate}
+        onTaskDelete={handleTaskDelete}
       />
       <div className="main-content">
         <ContentArea task={currentTask} />

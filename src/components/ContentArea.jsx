@@ -6,6 +6,9 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
   ? 'http://localhost:5000/api'
   : `${window.location.protocol}//${window.location.hostname}:5000/api`;
 
+// 获取任务ID（兼容 id 和 _id）
+const getTaskId = (task) => task?.id || task?._id;
+
 function ContentArea({ task }) {
   // 初始状态根据是否有任务来决定
   const initialMessages = task ? [] : [{
@@ -30,12 +33,13 @@ function ContentArea({ task }) {
 
   // 获取任务消息
   useEffect(() => {
-    if (task?.id) {
+    const taskId = getTaskId(task);
+    if (taskId) {
       // 清空当前消息，显示加载状态
       setMessages([]);
       setIsTyping(true);
       
-      fetch(`${API_BASE}/tasks/${task.id}/messages`)
+      fetch(`${API_BASE}/tasks/${taskId}/messages`)
         .then(res => res.json())
         .then(data => {
           if (data.success && data.messages.length > 0) {
@@ -61,7 +65,7 @@ function ContentArea({ task }) {
           setIsTyping(false);
         });
     }
-  }, [task?.id, task?.title]);
+  }, [task?.id, task?._id, task?.title]);
 
   const quickActions = [
     { icon: '📁', label: '文件整理', action: '请帮我整理桌面文件，按照类型分类归档' },
