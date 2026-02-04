@@ -15,18 +15,20 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isMobileTaskPanelOpen, setIsMobileTaskPanelOpen] = useState(false);
-  const [currentView, setCurrentView] = useState('chat'); // 'chat' 或 'skills' 或 'files'
+  const [currentView, setCurrentView] = useState('chat');
+  const [editingTask, setEditingTask] = useState(null); // 当前编辑的任务
+  const [editTitle, setEditTitle] = useState(''); // 编辑中的任务名
+
+  // 获取任务ID（兼容 id 和 _id）
+  const getTaskId = (task) => task?.id || task?._id;
 
   // 获取任务列表
   const fetchTasks = async () => {
     try {
       const res = await fetch(`${API_BASE}/tasks`);
       const data = await res.json();
-      if (data.success && data.tasks.length > 0) {
+      if (data.success) {
         setTasks(data.tasks);
-        if (!currentTask) {
-          setCurrentTask(data.tasks[0]);
-        }
       }
     } catch (error) {
       console.error('获取任务失败:', error);
@@ -40,9 +42,6 @@ function App() {
       fetchTasks();
     }
   }, [currentView]);
-
-  // 获取任务ID（兼容 id 和 _id）
-  const getTaskId = (task) => task.id || task._id;
 
   const handleSelectTask = (task) => {
     setCurrentTask(task);
@@ -74,20 +73,65 @@ function App() {
   };
 
   // 处理任务更新
-  const handleTaskUpdate = (updatedTask) => {
-    setTasks(tasks.map(t => getTaskId(t) === getTaskId(updatedTask) ? { ...t, title: updatedTask.title } : t));
-    if (currentTask && getTaskId(currentTask) === getTaskId(updatedTask)) {
-      setCurrentTask({ ...currentTask, title: updatedTask.title });
+  const handleTaskUpdate = async (task, newTitle) => {
+    const taskId = getTaskId(task);
+    if (!taskId || !newTitle.trim()) return;
+    
+    try {
+      const res = await fetch(`${API_BASE}/tasks/${taskId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: newTitle })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setTasks(tasks.map(t => getTaskId(t) === taskId ? { ...t, title: newTitle } : t));
+        if (currentTask && getTaskId(currentTask) === taskId) {
+          setCurrentTask({ ...currentTask, title: newTitle });
+        }
+      }
+    } catch (error) {
+      console.error('更新任务失败:', error);
     }
+    setEditingTask(null);
+    setEditTitle('');
   };
 
   // 处理任务删除
-  const handleTaskDelete = (deletedTaskId) => {
-    const newTasks = tasks.filter(t => getTaskId(t) !== deletedTaskId);
-    setTasks(newTasks);
-    if (currentTask && getTaskId(currentTask) === deletedTaskId) {
-      setCurrentTask(newTasks.length > 0 ? newTasks[0] : null);
+  const handleTaskDelete = async (task) => {
+    const taskId = getTaskId(task);
+    if (!taskId) return;
+    
+    if (!confirm(`确定删除任务 "${task.title}" 吗？`)) return;
+    
+    try {
+      const res = await fetch(`${API_BASE}/tasks/${taskId}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json();
+      if (data.success) {
+        const newTasks = tasks.filter(t => getTaskId(t) !== taskId);
+        setTasks(newTasks);
+        if (currentTask && getTaskId(currentTask) === taskId) {
+          setCurrentTask(newTasks.length > 0 ? newTasks[0] : null);
+        }
+      }
+    } catch (error) {
+      console.error('删除任务失败:', error);
     }
+  };
+
+  // 开始编辑任务名
+  const startEditTask = (e, task) => {
+    e.stopPropagation();
+    setEditingTask(getTaskId(task));
+    setEditTitle(task.title);
+  };
+
+  // 取消编辑
+  const cancelEdit = () => {
+    setEditingTask(null);
+    setEditTitle('');
   };
 
   const toggleMobileTaskPanel = () => {
@@ -129,39 +173,37 @@ function App() {
           <div className="task-group">
             <div className="task-group-title">进行中</div>
             {tasks.filter(t => t.group === 'in_progress').map(task => (
-              <div 
-                key={task.id || task._id} 
-                className={`task-item ${currentTask?.id === task.id ? 'active' : ''}`}
-                onClick={() => handleSelectTask(task)}
-              >
-                <div className="task-item-header">
-                  <span className="task-title">{task.title}</span>
-                  <span className={`task-status status-${task.status}`}>
-                    {task.status === 'progress' ? '进行中' : 
-                     task.status === 'completed' ? '已完成' : 
-                     task.status === 'pending' ? '等待中' : '出错'}
-                  </span>
-                </div>
-                <div className="task-time">{task.time}</div>
-              </div>
+              <TaskItem 
+                key={task.id || task._id}
+                task={task}
+                isActive={currentTask && getTaskId(currentTask) === getTaskId(task)}
+                onSelect={() => handleSelectTask(task)}
+                editingTask={editingTask}
+                editTitle={editTitle}
+                onEditTitleChange={setEditTitle}
+                onStartEdit={startEditTask}
+                onCancelEdit={cancelEdit}
+                onSaveEdit={() => handleTaskUpdate(task, editTitle)}
+                onDelete={() => handleTaskDelete(task)}
+              />
             ))}
           </div>
           <div className="task-group">
             <div className="task-group-title">今日完成</div>
             {tasks.filter(t => t.group === 'today').map(task => (
-              <div 
-                key={task.id || task._id} 
-                className={`task-item ${currentTask?.id === task.id ? 'active' : ''}`}
-                onClick={() => handleSelectTask(task)}
-              >
-                <div className="task-item-header">
-                  <span className="task-title">{task.title}</span>
-                  <span className={`task-status status-${task.status}`}>
-                    {task.status === 'completed' ? '已完成' : '已完成'}
-                  </span>
-                </div>
-                <div className="task-time">{task.time}</div>
-              </div>
+              <TaskItem 
+                key={task.id || task._id}
+                task={task}
+                isActive={currentTask && getTaskId(currentTask) === getTaskId(task)}
+                onSelect={() => handleSelectTask(task)}
+                editingTask={editingTask}
+                editTitle={editTitle}
+                onEditTitleChange={setEditTitle}
+                onStartEdit={startEditTask}
+                onCancelEdit={cancelEdit}
+                onSaveEdit={() => handleTaskUpdate(task, editTitle)}
+                onDelete={() => handleTaskDelete(task)}
+              />
             ))}
           </div>
         </div>
@@ -301,6 +343,65 @@ function App() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// 任务项组件
+function TaskItem({ task, isActive, onSelect, editingTask, editTitle, onEditTitleChange, onStartEdit, onCancelEdit, onSaveEdit, onDelete }) {
+  const taskId = task.id || task._id;
+  const isEditing = editingTask === taskId;
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      onSaveEdit();
+    } else if (e.key === 'Escape') {
+      onCancelEdit();
+    }
+  };
+
+  if (isEditing) {
+    return (
+      <div className={`task-item ${isActive ? 'active' : ''}`}>
+        <div className="task-item-content">
+          <input
+            type="text"
+            className="edit-title-input"
+            value={editTitle}
+            onChange={(e) => onEditTitleChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            autoFocus
+          />
+        </div>
+        <div className="task-item-actions">
+          <button className="task-action-btn save" onClick={onSaveEdit} title="保存">✓</button>
+          <button className="task-action-btn cancel" onClick={onCancelEdit} title="取消">×</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div 
+      className={`task-item ${isActive ? 'active' : ''}`}
+      onClick={onSelect}
+    >
+      <div className="task-item-content">
+        <div className="task-item-header">
+          <span className="task-title">{task.title}</span>
+          <span className={`task-status status-${task.status}`}>
+            {task.status === 'progress' ? '进行中' : 
+             task.status === 'completed' ? '已完成' : 
+             task.status === 'pending' ? '等待中' : 
+             task.status === 'error' ? '出错' : task.status}
+          </span>
+        </div>
+        <div className="task-time">{task.time}</div>
+      </div>
+      <div className="task-item-actions">
+        <button className="task-action-btn edit" onClick={(e) => onStartEdit(e, task)} title="编辑">✏️</button>
+        <button className="task-action-btn delete" onClick={(e) => { e.stopPropagation(); onDelete(); }} title="删除">🗑️</button>
+      </div>
     </div>
   );
 }

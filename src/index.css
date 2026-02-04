@@ -117,6 +117,9 @@ body {
   margin-bottom: 4px;
   transition: all 0.2s;
   border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .task-item:hover {
@@ -126,6 +129,71 @@ body {
 .task-item.active {
   background: rgba(99, 102, 241, 0.15);
   border-color: var(--primary);
+}
+
+.task-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-item-actions {
+  display: none;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.task-item:hover .task-item-actions,
+.task-item.active .task-item-actions {
+  display: flex;
+}
+
+.task-action-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.6;
+  transition: all 0.15s;
+}
+
+.task-action-btn:hover {
+  opacity: 1;
+}
+
+.task-action-btn.edit {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.task-action-btn.delete {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.task-action-btn.save {
+  background: #22c55e;
+  color: white;
+}
+
+.task-action-btn.cancel {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.edit-title-input {
+  width: 100%;
+  padding: 4px 8px;
+  background: var(--bg-dark);
+  border: 1px solid var(--primary);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
 }
 
 .task-item-header {
