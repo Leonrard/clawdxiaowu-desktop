@@ -337,6 +337,121 @@ app.post('/api/upload', upload.array('files'), async (req, res) => {
   }
 });
 
+// ============ 文件管理 API ============
+
+// 文件存储目录
+const FILE_DOWNLOAD_DIR = '/root/downloads';
+
+// 确保目录存在
+if (!fs.existsSync(FILE_DOWNLOAD_DIR)) {
+  fs.mkdirSync(FILE_DOWNLOAD_DIR, { recursive: true });
+}
+
+// 格式化文件大小
+function formatFileSize(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
+// 获取文件列表
+app.get('/api/files', (req, res) => {
+  try {
+    if (!fs.existsSync(FILE_DOWNLOAD_DIR)) {
+      return res.json({ success: true, files: [] });
+    }
+    
+    const files = fs.readdirSync(FILE_DOWNLOAD_DIR)
+      .filter(name => {
+        const filePath = path.join(FILE_DOWNLOAD_DIR, name);
+        return fs.statSync(filePath).isFile();
+      })
+      .map(name => {
+        const filePath = path.join(FILE_DOWNLOAD_DIR, name);
+        const stat = fs.statSync(filePath);
+        return {
+          name,
+          size: formatFileSize(stat.size),
+          time: stat.mtime.toLocaleString('zh-CN')
+        };
+      })
+      .sort((a, b) => b.name.localeCompare(a.name)); // 按时间倒序（最新在前）
+    
+    res.json({ success: true, files });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 下载文件
+app.get('/api/files/download/:filename', (req, res) => {
+  try {
+    const { filename } = req.params;
+    const filePath = path.join(FILE_DOWNLOAD_DIR, filename);
+    
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, error: '文件不存在' });
+    }
+    
+    res.download(filePath, filename);
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 删除文件
+app.delete('/api/files/:filename', (req, res) => {
+  try {
+    const { filename } = req.params;
+    const filePath = path.join(FILE_DOWNLOAD_DIR, filename);
+    
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, error: '文件不存在' });
+    }
+    
+    fs.unlinkSync(filePath);
+    res.json({ success: true, message: '文件已删除' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 上传文件
+const fileUpload = multer({ 
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      cb(null, FILE_DOWNLOAD_DIR);
+    },
+    filename: (req, file, cb) => {
+      // 保留原文件名
+      cb(null, file.originalname);
+    }
+  })
+});
+
+app.post('/api/files/upload', fileUpload.single('file'), (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: '请选择文件' });
+    }
+    
+    res.json({ 
+      success: true, 
+      file: {
+        name: req.file.filename,
+        size: formatFileSize(req.file.size),
+        time: new Date().toLocaleString('zh-CN')
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============ 文件管理 API 结束 ============
+
 // 辅助函数：格式化时间
 function formatTimeAgo(date) {
   const now = new Date();

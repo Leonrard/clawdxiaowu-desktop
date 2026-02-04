@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar';
 import ContentArea from './components/ContentArea';
 import TaskPanel from './components/TaskPanel';
 import SkillsManager from './components/SkillsManager';
+import FileManager from './components/FileManager';
 
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -14,7 +15,7 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isMobileTaskPanelOpen, setIsMobileTaskPanelOpen] = useState(false);
-  const [currentView, setCurrentView] = useState('chat'); // 'chat' 或 'skills'
+  const [currentView, setCurrentView] = useState('chat'); // 'chat' 或 'skills' 或 'files'
 
   // 获取任务列表
   const fetchTasks = async () => {
@@ -92,11 +93,6 @@ function App() {
   const toggleMobileTaskPanel = () => {
     setIsMobileTaskPanelOpen(!isMobileTaskPanelOpen);
   };
-
-  // 获取文件管理器 URL
-  const fileManagerUrl = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? 'http://localhost:3000/'
-    : `http://${window.location.hostname}:3000/`;
 
   if (loading) {
     return (
@@ -197,26 +193,27 @@ function App() {
           </button>
         </div>
 
+        {/* 文件管理器入口 */}
         <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
-          <a 
-            href={fileManagerUrl} 
-            target="_blank" 
-            rel="noopener noreferrer"
+          <button
+            onClick={() => setCurrentView('files')}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
+              width: '100%',
               padding: '12px',
-              background: 'var(--bg-hover)',
+              background: currentView === 'files' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+              border: currentView === 'files' ? '1px solid var(--primary)' : '1px solid transparent',
               borderRadius: '8px',
-              color: 'var(--text-primary)',
-              textDecoration: 'none',
+              color: currentView === 'files' ? 'var(--primary)' : 'var(--text-primary)',
+              cursor: 'pointer',
               fontSize: '14px'
             }}
           >
             <span>📁</span>
             <span>文件管理器</span>
-          </a>
+          </button>
         </div>
       </aside>
       
@@ -226,8 +223,10 @@ function App() {
             <ContentArea task={currentTask} />
             <TaskPanel task={currentTask} />
           </>
-        ) : (
+        ) : currentView === 'skills' ? (
           <SkillsManager />
+        ) : (
+          <FileManager onBack={() => setCurrentView('chat')} />
         )}
       </div>
       
@@ -239,6 +238,18 @@ function App() {
           title="任务管理"
         >
           📋
+        </button>
+      )}
+      
+      {/* 移动端底部导航 */}
+      {currentView !== 'chat' && (
+        <button 
+          className="mobile-task-toggle"
+          style={{ bottom: '70px' }}
+          onClick={() => setCurrentView('chat')}
+          title="返回对话"
+        >
+          💬
         </button>
       )}
       
