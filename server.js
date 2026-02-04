@@ -4,6 +4,7 @@ import multer from 'multer';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import { execSync } from 'child_process';
 import { MongoClient, ObjectId } from 'mongodb';
 import { parseDocument } from './documentParser.js';
 
@@ -270,8 +271,6 @@ app.post('/api/chat', async (req, res) => {
     // 调用 Clawdbot Agent 处理
     let response;
     try {
-      const { execSync } = await import('child_process');
-      
       // 使用固定会话 ID 复用会话（更快）
       const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullMessage)} --json`;
       console.log('🤖 调用 Clawdbot Agent...');
