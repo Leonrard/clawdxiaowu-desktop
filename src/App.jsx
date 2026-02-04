@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import ContentArea from './components/ContentArea';
 import TaskPanel from './components/TaskPanel';
+import SkillsManager from './components/SkillsManager';
 
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -13,6 +14,7 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isMobileTaskPanelOpen, setIsMobileTaskPanelOpen] = useState(false);
+  const [currentView, setCurrentView] = useState('chat'); // 'chat' 或 'skills'
 
   // 获取任务列表
   const fetchTasks = async () => {
@@ -33,8 +35,10 @@ function App() {
   };
 
   useEffect(() => {
-    fetchTasks();
-  }, []);
+    if (currentView === 'chat') {
+      fetchTasks();
+    }
+  }, [currentView]);
 
   // 获取任务ID（兼容 id 和 _id）
   const getTaskId = (task) => task.id || task._id;
@@ -89,6 +93,11 @@ function App() {
     setIsMobileTaskPanelOpen(!isMobileTaskPanelOpen);
   };
 
+  // 获取文件管理器 URL
+  const fileManagerUrl = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? 'http://localhost:3000/'
+    : `http://${window.location.hostname}:3000/`;
+
   if (loading) {
     return (
       <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -99,34 +108,28 @@ function App() {
 
   return (
     <div className="app-container">
-      <Sidebar 
-        tasks={tasks} 
-        currentTask={currentTask}
-        onSelectTask={handleSelectTask}
-        onNewTask={handleNewTask}
-        onTaskUpdate={handleTaskUpdate}
-        onTaskDelete={handleTaskDelete}
-      />
-      <div className="main-content">
-        <ContentArea task={currentTask} />
-        <TaskPanel task={currentTask} />
-      </div>
-      
-      {/* 移动端任务切换按钮 */}
-      <button 
-        className="mobile-task-toggle"
-        onClick={toggleMobileTaskPanel}
-        title="任务管理"
-      >
-        📋
-      </button>
-      
-      {/* 移动端任务面板 - 电脑端隐藏 */}
-      <div className={`task-panel mobile-task-panel ${isMobileTaskPanelOpen ? 'show' : ''}`}>
-        <div className="panel-header">
-          📋 任务列表
+      <aside className="sidebar">
+        <div className="sidebar-header">
+          <div className="logo">
+            <div className="logo-icon">🤖</div>
+            <span>AI Agent</span>
+          </div>
+          <button 
+            className="new-task-btn" 
+            onClick={() => {
+              if (currentView === 'skills') {
+                setCurrentView('chat');
+              } else {
+                handleNewTask();
+              }
+            }}
+          >
+            <span>{currentView === 'skills' ? '💬' : '➕'}</span>
+            <span>{currentView === 'skills' ? '返回对话' : '新建任务'}</span>
+          </button>
         </div>
-        <div className="panel-content" style={{ padding: '12px' }}>
+        
+        <div className="task-list" style={{ display: currentView === 'chat' ? 'block' : 'none' }}>
           <div className="task-group">
             <div className="task-group-title">进行中</div>
             {tasks.filter(t => t.group === 'in_progress').map(task => (
@@ -166,7 +169,127 @@ function App() {
             ))}
           </div>
         </div>
+
+        {/* 技能管理入口 */}
+        <div style={{ 
+          padding: '12px', 
+          borderTop: '1px solid var(--border)',
+          display: currentView === 'chat' ? 'block' : 'none'
+        }}>
+          <button
+            onClick={() => setCurrentView('skills')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '12px',
+              background: currentView === 'skills' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+              border: currentView === 'skills' ? '1px solid var(--primary)' : '1px solid transparent',
+              borderRadius: '8px',
+              color: currentView === 'skills' ? 'var(--primary)' : 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '14px'
+            }}
+          >
+            <span>🛠️</span>
+            <span>技能管理</span>
+          </button>
+        </div>
+
+        <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
+          <a 
+            href={fileManagerUrl} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '12px',
+              background: 'var(--bg-hover)',
+              borderRadius: '8px',
+              color: 'var(--text-primary)',
+              textDecoration: 'none',
+              fontSize: '14px'
+            }}
+          >
+            <span>📁</span>
+            <span>文件管理器</span>
+          </a>
+        </div>
+      </aside>
+      
+      <div className="main-content">
+        {currentView === 'chat' ? (
+          <>
+            <ContentArea task={currentTask} />
+            <TaskPanel task={currentTask} />
+          </>
+        ) : (
+          <SkillsManager />
+        )}
       </div>
+      
+      {/* 移动端任务切换按钮 */}
+      {currentView === 'chat' && (
+        <button 
+          className="mobile-task-toggle"
+          onClick={toggleMobileTaskPanel}
+          title="任务管理"
+        >
+          📋
+        </button>
+      )}
+      
+      {/* 移动端任务面板 */}
+      {currentView === 'chat' && (
+        <div className={`task-panel mobile-task-panel ${isMobileTaskPanelOpen ? 'show' : ''}`}>
+          <div className="panel-header">
+            📋 任务列表
+          </div>
+          <div className="panel-content" style={{ padding: '12px' }}>
+            <div className="task-group">
+              <div className="task-group-title">进行中</div>
+              {tasks.filter(t => t.group === 'in_progress').map(task => (
+                <div 
+                  key={task.id || task._id} 
+                  className={`task-item ${currentTask?.id === task.id ? 'active' : ''}`}
+                  onClick={() => handleSelectTask(task)}
+                >
+                  <div className="task-item-header">
+                    <span className="task-title">{task.title}</span>
+                    <span className={`task-status status-${task.status}`}>
+                      {task.status === 'progress' ? '进行中' : 
+                       task.status === 'completed' ? '已完成' : 
+                       task.status === 'pending' ? '等待中' : '出错'}
+                    </span>
+                  </div>
+                  <div className="task-time">{task.time}</div>
+                </div>
+              ))}
+            </div>
+            <div className="task-group">
+              <div className="task-group-title">今日完成</div>
+              {tasks.filter(t => t.group === 'today').map(task => (
+                <div 
+                  key={task.id || task._id} 
+                  className={`task-item ${currentTask?.id === task.id ? 'active' : ''}`}
+                  onClick={() => handleSelectTask(task)}
+                >
+                  <div className="task-item-header">
+                    <span className="task-title">{task.title}</span>
+                    <span className={`task-status status-${task.status}`}>
+                      {task.status === 'completed' ? '已完成' : '已完成'}
+                    </span>
+                  </div>
+                  <div className="task-time">{task.time}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

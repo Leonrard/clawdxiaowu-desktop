@@ -374,3 +374,211 @@ async function start() {
 }
 
 start();
+
+// ============ 技能管理 API ============
+
+// 技能存储路径
+const WORKSPACE_SKILLS_DIR = '/root/.openclaw/workspace/skills';
+const OPENCLAW_SKILLS_DIR = '/root/.nvm/versions/node/v22.22.0/lib/node_modules/openclaw/skills';
+
+// 读取技能信息
+function readSkillInfo(skillPath) {
+  try {
+    const skillMdPath = path.join(skillPath, 'SKILL.md');
+    if (fs.existsSync(skillMdPath)) {
+      const content = fs.readFileSync(skillMdPath, 'utf-8');
+      // 解析 YAML 头部
+      const yamlMatch = content.match(/^---\n([\s\S]*?)\n---/);
+      if (yamlMatch) {
+        const yamlContent = yamlMatch[1];
+        const info = {
+          name: path.basename(skillPath),
+          path: skillPath,
+          description: '',
+          keywords: []
+        };
+        
+        // 提取 name 和 description
+        const nameMatch = yamlContent.match(/name:\s*(.+)/);
+        const descMatch = yamlContent.match(/description:\s*(.+)/);
+        
+        if (nameMatch) info.name = nameMatch[1].trim();
+        if (descMatch) info.description = descMatch[1].trim();
+        
+        return info;
+      }
+    }
+    return {
+      name: path.basename(skillPath),
+      path: skillPath,
+      description: path.basename(skillPath),
+      keywords: []
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+// 获取所有技能列表
+app.get('/api/skills', async (req, res) => {
+  try {
+    const skills = [];
+    
+    // 读取工作区技能
+    if (fs.existsSync(WORKSPACE_SKILLS_DIR)) {
+      const workspaceDirs = fs.readdirSync(WORKSPACE_SKILLS_DIR);
+      for (const dir of workspaceDirs) {
+        const skillPath = path.join(WORKSPACE_SKILLS_DIR, dir);
+        if (fs.statSync(skillPath).isDirectory()) {
+          const info = readSkillInfo(skillPath);
+          if (info) {
+            skills.push({
+              ...info,
+              source: 'workspace',
+              installed: true
+            });
+          }
+        }
+      }
+    }
+    
+    // 读取 OpenClaw 内置技能
+    if (fs.existsSync(OPENCLAW_SKILLS_DIR)) {
+      const openclawDirs = fs.readdirSync(OPENCLAW_SKILLS_DIR);
+      for (const dir of openclawDirs) {
+        const skillPath = path.join(OPENCLAW_SKILLS_DIR, dir);
+        if (fs.statSync(skillPath).isDirectory()) {
+          // 跳过已安装的工作区技能
+          const isWorkspace = skills.some(s => s.source === 'workspace' && s.name === dir);
+          if (!isWorkspace) {
+            const info = readSkillInfo(skillPath);
+            if (info) {
+              skills.push({
+                ...info,
+                source: 'openclaw',
+                installed: false
+              });
+            }
+          }
+        }
+      }
+    }
+    
+    res.json({ success: true, skills });
+  } catch (error) {
+    console.error('获取技能列表失败:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 安装技能（上传 zip 文件）
+app.post('/api/skills/install', upload.single('skillFile'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: '请上传技能文件' });
+    }
+    
+    const skillFile = req.file;
+    const extname = path.extname(skillFile.originalname);
+    
+    if (extname !== '.zip') {
+      // 删除非 zip 文件
+      fs.unlinkSync(skillFile.path);
+      return res.status(400).json({ success: false, error: '仅支持 zip 格式' });
+    }
+    
+    // 解压到临时目录
+    const tempDir = path.join(__dirname, 'temp_skills', Date.now().toString());
+    fs.mkdirSync(tempDir, { recursive: true });
+    
+    // 使用系统命令解压
+    execSync(`unzip -o "${skillFile.path}" -d "${tempDir}"`);
+    
+    // 查找解压后的技能目录
+    const extractedDirs = fs.readdirSync(tempDir);
+    let skillDir = null;
+    let skillName = null;
+    
+    for (const dir of extractedDirs) {
+      const dirPath = path.join(tempDir, dir);
+      if (fs.statSync(dirPath).isDirectory()) {
+        const skillMdPath = path.join(dirPath, 'SKILL.md');
+        if (fs.existsSync(skillMdPath)) {
+          skillDir = dirPath;
+          skillName = dir;
+          break;
+        }
+      }
+    }
+    
+    if (!skillDir) {
+      // 清理临时文件
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      fs.unlinkSync(skillFile.path);
+      return res.status(400).json({ success: false, error: '无效的技能包，缺少 SKILL.md' });
+    }
+    
+    // 移动到工作区技能目录
+    const targetDir = path.join(WORKSPACE_SKILLS_DIR, skillName);
+    
+    // 如果已存在，先删除
+    if (fs.existsSync(targetDir)) {
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+    
+    fs.renameSync(skillDir, targetDir);
+    
+    // 清理临时文件
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    fs.unlinkSync(skillFile.path);
+    
+    // 读取技能信息
+    const skillInfo = readSkillInfo(targetDir);
+    
+    console.log(`✅ 技能已安装: ${skillName}`);
+    
+    res.json({ 
+      success: true, 
+      message: '技能安装成功',
+      skill: {
+        ...skillInfo,
+        source: 'workspace',
+        installed: true
+      }
+    });
+  } catch (error) {
+    console.error('安装技能失败:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 卸载技能
+app.delete('/api/skills/:skillName', async (req, res) => {
+  try {
+    const { skillName } = req.params;
+    const skillPath = path.join(WORKSPACE_SKILLS_DIR, skillName);
+    
+    if (!fs.existsSync(skillPath)) {
+      return res.status(404).json({ success: false, error: '技能不存在' });
+    }
+    
+    // 检查是否为内置技能
+    const openclawSkillPath = path.join(OPENCLAW_SKILLS_DIR, skillName);
+    if (fs.existsSync(openclawSkillPath)) {
+      return res.status(403).json({ success: false, error: '无法卸载内置技能' });
+    }
+    
+    // 删除技能目录
+    fs.rmSync(skillPath, { recursive: true, force: true });
+    
+    console.log(`✅ 技能已卸载: ${skillName}`);
+    
+    res.json({ success: true, message: '技能已卸载' });
+  } catch (error) {
+    console.error('卸载技能失败:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============ 技能管理 API 结束 ============
+

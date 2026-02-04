@@ -183,6 +183,7 @@ body {
   flex-direction: column;
   overflow: hidden;
   position: relative;
+  height: 100%;
 }
 
 /* 聊天/任务区 */
