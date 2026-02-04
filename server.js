@@ -273,22 +273,26 @@ app.post('/api/chat', async (req, res) => {
       const { execSync } = await import('child_process');
       
       // 使用固定会话 ID 复用会话（更快）
-      const command = `clawdbot agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullMessage)} --json --timeout 60`;
+      const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullMessage)} --json`;
       console.log('🤖 调用 Clawdbot Agent...');
       
       const result = execSync(command, {
         encoding: 'utf-8',
-        timeout: 90000,
-        maxBuffer: 50 * 1024 * 1024
+        timeout: 60000,
+        maxBuffer: 10 * 1024 * 1024
       });
       
-      const aiData = JSON.parse(result);
-      
-      // 解析 Clawdbot 返回格式
-      if (aiData && aiData.payloads && aiData.payloads.length > 0) {
-        response = aiData.payloads[0].text || `收到！我已经理解你的需求。`;
+      // 尝试解析 JSON，处理可能的日志输出
+      const jsonMatch = result.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const aiData = JSON.parse(jsonMatch[0]);
+        if (aiData && aiData.payloads && aiData.payloads.length > 0) {
+          response = aiData.payloads[0].text || `收到！我已经理解你的需求。`;
+        } else {
+          response = result.trim();
+        }
       } else {
-        response = `收到！我已经理解你的需求。`;
+        response = result.trim();
       }
       
       console.log('✅ Agent 处理完成');
