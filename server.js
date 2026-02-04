@@ -223,7 +223,7 @@ app.get('/api/tasks/:id/messages', async (req, res) => {
 // 发送消息
 app.post('/api/chat', async (req, res) => {
   try {
-    const { message, taskId, files } = req.body;
+    const { message, taskId, files, history = [] } = req.body;
     
     // 解析附件内容
     let attachmentContent = '';
@@ -257,6 +257,20 @@ app.post('/api/chat', async (req, res) => {
     // 构建完整的用户消息（包含附件内容）
     const fullMessage = message + attachmentContent;
     
+    // 构建历史对话上下文
+    let historyContext = '';
+    if (history && history.length > 0) {
+      historyContext = history
+        .filter(m => m.role !== 'system')
+        .map(m => `${m.role === 'user' ? '用户' : '助手'}: ${m.content}`)
+        .join('\n\n');
+    }
+    
+    // 构建完整的对话上下文
+    const fullContext = historyContext 
+      ? `以下是之前的对话历史：\n\n${historyContext}\n\n---\n\n用户最新消息：\n${fullMessage}`
+      : fullMessage;
+    
     // 保存用户消息
     if (db && taskId) {
       await db.collection('messages').insertOne({
@@ -272,8 +286,9 @@ app.post('/api/chat', async (req, res) => {
     let response;
     try {
       // 使用固定会话 ID 复用会话（更快）
-      const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullMessage)} --json`;
+      const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullContext)} --json`;
       console.log('🤖 调用 Clawdbot Agent...');
+      console.log('📚 历史消息数:', history.length);
       
       const result = execSync(command, {
         encoding: 'utf-8',

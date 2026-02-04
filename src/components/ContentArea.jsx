@@ -67,6 +67,29 @@ function ContentArea({ task }) {
     }
   }, [task?.id, task?._id, task?.title]);
 
+  // 获取消息的函数（发送消息后调用）
+  const fetchMessages = async () => {
+    const taskId = getTaskId(task);
+    if (!taskId) return;
+    
+    try {
+      const res = await fetch(`${API_BASE}/tasks/${taskId}/messages`);
+      const data = await res.json();
+      if (data.success && data.messages.length > 0) {
+        setMessages(data.messages);
+      } else if (data.success) {
+        // 没有历史消息，显示空状态提示
+        setMessages([{
+          id: 1,
+          role: 'assistant',
+          content: `任务："${task?.title}"\n\n暂无历史消息，开始新的对话吧！`
+        }]);
+      }
+    } catch (error) {
+      console.error('获取消息失败:', error);
+    }
+  };
+
   const quickActions = [
     { icon: '📁', label: '文件整理', action: '请帮我整理桌面文件，按照类型分类归档' },
     { icon: '✍️', label: '内容创作', action: '请帮我创作一篇关于AI技术发展的文章' },
@@ -92,10 +115,13 @@ function ContentArea({ task }) {
   const handleSend = async () => {
     if (!input.trim() && attachments.length === 0) return;
 
+    // 先保存消息内容，避免被清空
+    const messageContent = input;
+    
     const userMessage = {
       id: Date.now(),
       role: 'user',
-      content: input
+      content: messageContent
     };
 
     setMessages(prev => [...prev, userMessage]);
@@ -127,14 +153,15 @@ function ContentArea({ task }) {
         }
       }
 
-      // 2. 发送消息（包含文件路径）
+      // 2. 发送消息（包含历史记录和文件路径）
       const res = await fetch(`${API_BASE}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: input,
-          taskId: task?.id,
-          files: uploadedFiles
+          message: messageContent,
+          taskId: getTaskId(task),
+          files: uploadedFiles,
+          history: messages // 发送历史消息记录
         })
       });
 
@@ -145,6 +172,7 @@ function ContentArea({ task }) {
       const data = await res.json();
       console.log('响应数据:', data);
 
+      // AI回复后，只更新本地消息，不重新获取（避免覆盖本地对话）
       const aiMessage = {
         id: Date.now() + 1,
         role: 'assistant',
@@ -152,7 +180,7 @@ function ContentArea({ task }) {
       };
       setMessages(prev => [...prev, aiMessage]);
       
-      // 3. 清空附件
+      // 清空附件
       setAttachments([]);
       
     } catch (error) {
