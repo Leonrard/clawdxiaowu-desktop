@@ -4,7 +4,7 @@ import multer from 'multer';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import { execSync } from 'child_process';
+import { exec, spawn } from 'child_process';
 import { MongoClient, ObjectId } from 'mongodb';
 import { parseDocument } from './documentParser.js';
 
@@ -23,7 +23,7 @@ let mongoClient;
 
 // 中间件
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/downloads', express.static('/root/downloads'));
 
@@ -224,7 +224,7 @@ app.get('/api/tasks/:id/messages', async (req, res) => {
 // 发送消息
 app.post('/api/chat', async (req, res) => {
   try {
-    const { message, taskId, files, history = [] } = req.body;
+    const { message, taskId, files, imageUrls = [], history = [] } = req.body;
     
     // ============ 任务状态管理 ============
     // 发消息时：将任务状态设为"进行中"
@@ -239,6 +239,11 @@ app.post('/api/chat', async (req, res) => {
       console.log(`📋 任务 ${taskId} → progress（发消息时）`);
     }
     // ============ 任务状态管理结束 ============
+    
+    // 检查是否包含图片URL（用于图像理解）- 现在由前端处理，这里只记录日志
+    if (imageUrls && imageUrls.length > 0) {
+      console.log(`🖼️ 检测到 ${imageUrls.length} 张图片，前端将单独调用图像识别技能`);
+    }
     
     // 解析附件内容
     let attachmentContent = '';
@@ -297,27 +302,39 @@ app.post('/api/chat', async (req, res) => {
       });
     }
     
-    // 调用 Clawdbot Agent 处理
-    let response;
+    // 调用 Clawdbot Agent 处理（异步）
+    let response = `收到！我已经理解你的需求。`;
     try {
       // 使用固定会话 ID 复用会话（更快）
       const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullContext)} --json`;
       console.log('🤖 调用 Clawdbot Agent...');
       console.log('📚 历史消息数:', history.length);
       
-      const result = execSync(command, {
-        encoding: 'utf-8',
-        timeout: 60000,
-        maxBuffer: 10 * 1024 * 1024
+      const result = await new Promise((resolve, reject) => {
+        exec(command, {
+          encoding: 'utf-8',
+          timeout: 60000,
+          maxBuffer: 10 * 1024 * 1024
+        }, (error, stdout, stderr) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve(stdout);
+          }
+        });
       });
       
       // 尝试解析 JSON，处理可能的日志输出
       const jsonMatch = result.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        const aiData = JSON.parse(jsonMatch[0]);
-        if (aiData && aiData.payloads && aiData.payloads.length > 0) {
-          response = aiData.payloads[0].text || `收到！我已经理解你的需求。`;
-        } else {
+        try {
+          const aiData = JSON.parse(jsonMatch[0]);
+          if (aiData && aiData.payloads && aiData.payloads.length > 0) {
+            response = aiData.payloads[0].text || `收到！我已经理解你的需求。`;
+          } else {
+            response = result.trim();
+          }
+        } catch (e) {
           response = result.trim();
         }
       } else {
@@ -504,6 +521,51 @@ function formatTimeAgo(date) {
   return `${days}天前`;
 }
 
+// ============ 图像识别 API ============
+app.post('/api/image-understand', async (req, res) => {
+  try {
+    const { url } = req.body;
+    
+    if (!url) {
+      return res.status(400).json({ success: false, error: '请提供图片URL' });
+    }
+    
+    console.log(`🖼️ 图像识别: ${url}`);
+    
+    // 调用图像识别Python脚本
+    const skillInput = JSON.stringify({ url });
+    
+    try {
+      const skillResult = await new Promise((resolve, reject) => {
+        exec(
+          `python3 /root/.openclaw/workspace/skills/image-understanding/main.py << 'EOF'\n${skillInput}\nEOF`,
+          { encoding: 'utf-8', timeout: 90000 },
+          (error, stdout, stderr) => {
+            if (error) reject(error);
+            else resolve(stdout);
+          }
+        );
+      }).then(stdout => stdout.trim());
+      
+      const skillData = JSON.parse(skillResult);
+      
+      if (skillData.success) {
+        res.json({ success: true, description: skillData.description });
+      } else {
+        res.json({ success: false, error: skillData.error || '识别失败' });
+      }
+    } catch (execError) {
+      console.error('图像识别执行失败:', execError.message);
+      res.json({ success: false, error: '识别服务暂时不可用' });
+    }
+    
+  } catch (error) {
+    console.error('图像识别失败:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+// ============ 图像识别 API 结束 ============
+
 // 启动服务器
 async function start() {
   // 连接数据库
@@ -638,12 +700,20 @@ app.post('/api/skills/install', upload.single('skillFile'), async (req, res) => 
       return res.status(400).json({ success: false, error: '仅支持 zip 格式' });
     }
     
-    // 解压到临时目录
+    // 解压到临时目录（异步）
     const tempDir = path.join(__dirname, 'temp_skills', Date.now().toString());
     fs.mkdirSync(tempDir, { recursive: true });
     
-    // 使用系统命令解压
-    execSync(`unzip -o "${skillFile.path}" -d "${tempDir}"`);
+    // 异步解压
+    await new Promise((resolve, reject) => {
+      exec(
+        `unzip -o "${skillFile.path}" -d "${tempDir}"`,
+        (error, stdout, stderr) => {
+          if (error) reject(error);
+          else resolve(stdout);
+        }
+      );
+    });
     
     // 查找解压后的技能目录
     const extractedDirs = fs.readdirSync(tempDir);

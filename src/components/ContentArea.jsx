@@ -201,9 +201,44 @@ function ContentArea({ task, onTaskStatusChange }) {
     document.querySelector('.message-input')?.focus();
   };
 
+  // 附件上传状态
+  const [isUploading, setIsUploading] = useState(false);
+
   const handleFileSelect = async (e) => {
     const files = Array.from(e.target.files);
-    setAttachments(prev => [...prev, ...files]);
+    if (files.length === 0) return;
+
+    setIsUploading(true);
+    let uploadedAttachments = [];
+
+    for (const file of files) {
+      try {
+        const formData = new FormData();
+        formData.append('files', file);
+
+        const uploadRes = await fetch(`${API_BASE}/upload`, {
+          method: 'POST',
+          body: formData
+        });
+
+        const uploadData = await uploadRes.json();
+        if (uploadData.success) {
+          const fileUrl = `${API_BASE.replace('/api', '')}/uploads/${uploadData.files[0].filename}`;
+          uploadedAttachments.push({
+            name: file.name,
+            url: fileUrl,
+            isImage: /\.(png|jpg|jpeg|gif|webp)$/i.test(file.name)
+          });
+        }
+      } catch (uploadError) {
+        console.error('上传失败:', uploadError);
+      }
+    }
+
+    if (uploadedAttachments.length > 0) {
+      setAttachments(prev => [...prev, ...uploadedAttachments]);
+    }
+    setIsUploading(false);
   };
 
   const removeFile = (fileName) => {
@@ -213,52 +248,46 @@ function ContentArea({ task, onTaskStatusChange }) {
   const handleSend = async () => {
     if (!input.trim() && attachments.length === 0) return;
 
-    // 先保存消息内容，避免被清空
-    const messageContent = input;
+    // 构建消息内容（包含附件链接）
+    let userText = input;
     
+    // 添加图片链接
+    const imageAttachments = attachments.filter(a => a.isImage);
+    if (imageAttachments.length > 0) {
+      const imageLinks = imageAttachments.map(a => `![${a.name}](${a.url})`).join('\n');
+      userText = userText ? `${userText}\n\n${imageLinks}` : imageLinks;
+    }
+    
+    // 添加非图片文件链接
+    const otherAttachments = attachments.filter(a => !a.isImage);
+    if (otherAttachments.length > 0) {
+      const fileLinks = otherAttachments.map(a => `[${a.name}](${a.url})`).join('\n');
+      userText = userText ? `${userText}\n\n${fileLinks}` : fileLinks;
+    }
+
     const userMessage = {
       id: Date.now(),
       role: 'user',
-      content: messageContent
+      content: userText
     };
 
     setMessages(prev => [...prev, userMessage]);
     setInput('');
+    setAttachments([]);
     setIsTyping(true);
 
     try {
-      // 1. 先上传所有文件
-      let uploadedFiles = [];
+      // 发送消息（传递图片URL数组给后端）
+      const imageUrls = imageAttachments.map(a => a.url);
       
-      if (attachments.length > 0) {
-        const formData = new FormData();
-        attachments.forEach(file => {
-          formData.append('files', file);
-        });
-
-        const uploadRes = await fetch(`${API_BASE}/upload`, {
-          method: 'POST',
-          body: formData
-        });
-
-        const uploadData = await uploadRes.json();
-        if (uploadData.success) {
-          uploadedFiles = uploadData.files.map(f => ({
-            name: f.originalname || f.filename,
-            path: f.path
-          }));
-          console.log('文件上传成功:', uploadedFiles);
-        }
-      }
-
-      // 2. 发送消息（包含历史记录和文件路径）
       const res = await fetch(`${API_BASE}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: messageContent,
+          message: userText,
           taskId: getTaskId(task),
-          files: uploadedFiles,
+          files: otherAttachments.map(a => ({ name: a.name, path: a.url })),
+          imageUrls: imageUrls,
           history: messages
         })
       });
@@ -382,7 +411,7 @@ function ContentArea({ task, onTaskStatusChange }) {
           <button 
             className="send-btn"
             onClick={handleSend}
-            disabled={!input.trim() && attachments.length === 0}
+            disabled={isUploading || (!input.trim() && attachments.length === 0)}
           >
             ➤
           </button>
