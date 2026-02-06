@@ -9,6 +9,104 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
 // 获取任务ID（兼容 id 和 _id）
 const getTaskId = (task) => task?.id || task?._id;
 
+// 下载图片函数
+const downloadImage = (url, filename) => {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename || 'image.png';
+  link.target = '_blank';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+// 渲染消息内容（包含图片下载功能）
+const renderMessageContent = (content) => {
+  // 检测是否包含图片URL
+  const imageRegex = /(https?:\/\/[^"\s]+\.(?:png|jpg|jpeg|gif|webp))/gi;
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+
+  while ((match = imageRegex.exec(content)) !== null) {
+    // 添加匹配之前的文本
+    if (match.index > lastIndex) {
+      parts.push({
+        type: 'text',
+        content: content.slice(lastIndex, match.index)
+      });
+    }
+    // 添加图片
+    parts.push({
+      type: 'image',
+      url: match[0],
+      alt: 'Generated Image'
+    });
+    lastIndex = imageRegex.lastIndex;
+  }
+
+  // 添加剩余文本
+  if (lastIndex < content.length) {
+    parts.push({
+      type: 'text',
+      content: content.slice(lastIndex)
+    });
+  }
+
+  return (
+    <div>
+      {parts.map((part, index) => {
+        if (part.type === 'text') {
+          return <Markdown key={index}>{part.content}</Markdown>;
+        } else {
+          const filename = part.url.split('/').pop();
+          const isDownloadable = part.url.includes('/downloads/') || part.url.includes('/uploads/');
+          
+          return (
+            <div key={index} className="message-image" style={{ position: 'relative', display: 'inline-block', margin: '8px 0' }}>
+              <img 
+                src={part.url} 
+                alt={part.alt} 
+                style={{ maxWidth: '300px', width: '100%', height: 'auto', borderRadius: '8px' }} 
+              />
+              {isDownloadable && (
+                <button
+                  className="image-download-btn"
+                  onClick={() => downloadImage(part.url, filename)}
+                  title="下载图片"
+                  style={{
+                    position: 'absolute',
+                    bottom: '8px',
+                    right: '8px',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '6px',
+                    background: 'rgba(0, 0, 0, 0.6)',
+                    color: 'white',
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '14px',
+                    opacity: 0,
+                    transition: 'opacity 0.2s',
+                    zIndex: 10
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
+                  onMouseLeave={(e) => e.currentTarget.style.opacity = '0'}
+                >
+                  ⬇️
+                </button>
+              )}
+            </div>
+          );
+        }
+      })}
+    </div>
+  );
+};
+
 function ContentArea({ task, onTaskStatusChange }) {
   // 初始状态根据是否有任务来决定
   const initialMessages = task ? [] : [{
@@ -216,7 +314,7 @@ function ContentArea({ task, onTaskStatusChange }) {
               {msg.role === 'assistant' ? '🤖' : '👤'}
             </div>
             <div className="message-content">
-              <Markdown>{msg.content}</Markdown>
+              {renderMessageContent(msg.content)}
             </div>
           </div>
         ))}
@@ -231,24 +329,23 @@ function ContentArea({ task, onTaskStatusChange }) {
         <div ref={messagesEndRef} />
       </div>
 
-      {attachments.length > 0 && (
-        <div className="attachments-preview">
-          {attachments.map((file, index) => (
-            <div key={index} className="attachment-item">
-              <span>📎</span>
-              <span>{file.name}</span>
-              <button 
-                className="attachment-remove"
-                onClick={() => removeFile(file.name)}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className="input-area">
+        {attachments.length > 0 && (
+          <div className="attachments-preview">
+            {attachments.map((file, index) => (
+              <div key={index} className="attachment-item">
+                <span>📎</span>
+                <span>{file.name}</span>
+                <button 
+                  className="attachment-remove"
+                  onClick={() => removeFile(file.name)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="quick-actions">
           {quickActions.map((item, index) => (
             <button 

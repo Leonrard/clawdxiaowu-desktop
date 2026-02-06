@@ -25,6 +25,7 @@ let mongoClient;
 app.use(cors());
 app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/downloads', express.static('/root/downloads'));
 
 // 确保上传目录存在
 const uploadsDir = path.join(__dirname, 'uploads');
