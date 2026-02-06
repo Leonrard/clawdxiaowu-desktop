@@ -22,17 +22,35 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   background: var(--bg-dark);
   color: var(--text-primary);
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
+  /* 允许移动端自然滚动 */
+  overflow-x: hidden;
+  /* iOS Safari 适配 */
+  position: fixed;
+  width: 100%;
+  height: 100%;
 }
 
 #root {
-  height: 100vh;
+  height: 100%;
+  overflow: hidden;
 }
 
 .app-container {
   display: flex;
-  height: 100vh;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 移动端修复 - 使用 dynamic viewport height */
+@supports (height: 100dvh) {
+  body {
+    height: 100dvh;
+  }
+  
+  .app-container {
+    height: 100dvh;
+  }
 }
 
 /* 左侧边栏 */
@@ -252,95 +270,40 @@ body {
   overflow: hidden;
   position: relative;
   height: 100%;
+  /* 移动端确保内容可滚动 */
+  min-height: 0;
 }
 
 /* 聊天/任务区 */
-.content-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
-  padding: 0 20px;
-}
-
-/* 顶部栏 */
-.top-bar {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-
-  background: var(--bg-card);
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
-}
-
-.current-task-title {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.task-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.action-btn {
-  padding: 8px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.action-btn:hover {
-  background: var(--bg-hover);
-}
-
-.action-btn.primary {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.action-btn.primary:hover {
-  background: var(--primary-hover);
-}
-
 /* 工作区 */
-/* 工作区 - 三栏布局容器 */
 .workspace {
   flex: 1;
   display: flex;
   overflow: hidden;
+  padding: 24px;
+  padding-top: 60px;
+  gap: 24px;
 }
 
-/* 聊天/任务区 */
+/* 内容区域 */
 .content-area {
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-
-
 }
 
 .messages-container {
   flex: 1;
   overflow-y: auto;
   padding: 24px;
+  padding-bottom: calc(24px + 80px);
   display: flex;
   flex-direction: column;
   gap: 16px;
   max-width: 900px;
-  margin: 0 auto;
-  width: 100%;
+  margin-left: 50px;
+  width: calc(100% - 50px);
 }
 
 .message {
@@ -383,12 +346,17 @@ body {
 }
 
 .input-area {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 16px 24px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--bg-card);
   max-width: 900px;
-  margin: 0 auto;
   width: 100%;
+  z-index: 100;
 }
 
 .quick-actions {
@@ -495,177 +463,6 @@ body {
   cursor: not-allowed;
 }
 
-/* 任务进度面板 - 电脑端 */
-.task-panel {
-  width: 320px;
-  background: var(--bg-card);
-  border-left: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
-}
-
-.panel-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.panel-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-}
-
-.progress-section {
-  margin-bottom: 20px;
-}
-
-.progress-header {
-  display: flex;
-  justify-content: space-between;
-
-  margin-bottom: 8px;
-}
-
-.progress-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.progress-percent {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--primary);
-}
-
-.progress-bar {
-  height: 6px;
-  background: var(--bg-hover);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--primary);
-  border-radius: 3px;
-  transition: width 0.3s ease;
-}
-
-.task-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.task-step {
-  display: flex;
-  gap: 10px;
-  padding: 12px;
-  background: var(--bg-dark);
-  border-radius: 8px;
-  font-size: 13px;
-}
-
-.step-icon {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: flex;
-
-  justify-content: center;
-  font-size: 10px;
-  flex-shrink: 0;
-}
-
-.step-icon.pending {
-  background: var(--bg-hover);
-  color: var(--text-secondary);
-}
-
-.step-icon.progress {
-  background: rgba(99, 102, 241, 0.2);
-  color: var(--primary);
-  animation: pulse 1.5s infinite;
-}
-
-.step-icon.completed {
-  background: rgba(16, 185, 129, 0.2);
-  color: var(--success);
-}
-
-.step-icon.error {
-  background: rgba(239, 68, 68, 0.2);
-  color: var(--error);
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.step-content {
-  flex: 1;
-}
-
-.step-title {
-  margin-bottom: 2px;
-}
-
-.step-time {
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.output-section {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-  margin-top: 16px;
-}
-
-.output-header {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-bottom: 12px;
-}
-
-.output-item {
-  display: flex;
-
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--bg-dark);
-  border-radius: 6px;
-  margin-bottom: 6px;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.output-item:hover {
-  background: var(--bg-hover);
-}
-
-.output-icon {
-  font-size: 16px;
-}
-
-.output-name {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.output-size {
-  color: var(--text-secondary);
-  font-size: 11px;
-}
-
 /* 附件预览区 */
 .attachments-preview {
   display: flex;
@@ -755,23 +552,25 @@ body {
   background: var(--text-secondary);
 }
 
-/* 响应式 */
-@media (max-width: 1024px) {
-  .task-panel {
-    display: none;
-  }
-}
-
+/* 响应式 - 移动端 */
 @media (max-width: 768px) {
-  /* 移动端布局重构 */
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+
   .app-container {
     flex-direction: column;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
   }
-  
+
   /* 顶部导航栏 */
   .sidebar {
     width: 100%;
-    height: auto;
+    height: 56px !important;
+    min-height: 56px;
     flex-direction: row;
     position: fixed;
     top: 0;
@@ -782,147 +581,163 @@ body {
     border-bottom: 1px solid var(--border);
     padding: 8px 12px;
     background: var(--bg-card);
+    flex-shrink: 0;
+    flex-grow: 0;
   }
-  
+
   .sidebar-header {
     padding: 0;
     border: none;
     display: flex;
-  
+    align-items: center;
     gap: 8px;
+    width: 100%;
   }
-  
+
   .logo {
     font-size: 16px;
+    flex-shrink: 0;
   }
-  
+
   .logo-icon {
     width: 28px;
     height: 28px;
     font-size: 14px;
+    flex-shrink: 0;
   }
-  
+
   .new-task-btn {
     margin-top: 0;
+    margin-left: auto;
     padding: 8px 12px;
     font-size: 12px;
-    margin-left: auto;
+    flex-shrink: 0;
   }
-  
+
   .new-task-btn span:last-child {
     display: none;
   }
-  
+
   .new-task-btn::after {
     content: '+';
     font-size: 18px;
   }
-  
-  /* 任务列表改为水平滚动 */
+
+  /* 任务列表隐藏 */
   .task-list {
-    display: none;
+    display: none !important;
   }
-  
+
   /* 主内容区 */
   .main-content {
-    margin-top: 60px;
-    height: calc(100vh - 60px);
-  }
-  
-  /* 顶部栏简化为标签页 */
-  .top-bar {
-    display: none;
-  }
-  
-  /* 聊天区域全屏 */
-  /* 工作区 - 三栏布局容器 */
-.workspace {
-    flex-direction: column;
-    height: 100%;
-  }
-  
-  .content-area {
+    margin-top: 56px;
+    height: calc(100% - 56px);
+    height: calc(100dvh - 56px);
     flex: 1;
-    display: flex;
-    flex-direction: column;
+    min-height: 0;
+    flex-shrink: 1;
     overflow: hidden;
   }
-  
+
+  /* 顶部栏隐藏 */
+  .top-bar {
+    display: none !important;
+  }
+
+  /* 工作区 - 垂直布局 */
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    max-width: 100% !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    overflow: hidden;
+  }
+
+  /* 内容区域 */
+  .content-area {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden;
+  }
+
+  /* 消息容器 - 占据剩余空间 */
   .messages-container {
     flex: 1;
-    padding: 12px;
+    min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
+    scroll-behavior: smooth;
   }
-  
+
   .message {
     max-width: 90%;
   }
-  
+
   .message-content {
     font-size: 14px;
     padding: 10px 14px;
+    word-break: break-word;
   }
-  
-  /* 输入区域固定底部 */
+
+  /* 输入区域 */
   .input-area {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    transform: none;
     padding: 12px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
     background: var(--bg-card);
     border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    flex-grow: 0;
+    width: 100%;
+    max-width: 100% !important;
   }
-  
+
+  /* 消息容器移动端 */
+  .messages-container {
+    padding-bottom: 24px;
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+
   .quick-actions {
-    display: none;
+    display: none !important;
   }
-  
+
   .input-container {
     gap: 8px;
+    width: 100%;
   }
-  
+
   .file-upload-btn,
   .send-btn {
     width: 40px;
     height: 40px;
+    flex-shrink: 0;
   }
-  
+
   .message-input {
     min-height: 40px;
     padding: 10px 14px;
-    font-size: 14px;
+    font-size: 16px;
   }
-  
-  /* 任务面板改为底部抽屉 */
-  .task-panel {
-    display: none;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-height: 60vh;
-    border-left: none;
-    border-top: 1px solid var(--border);
-    border-radius: 16px 16px 0 0;
-    z-index: 1001;
-    transform: translateY(100%);
-    transition: transform 0.3s ease;
-  }
-  
-  .task-panel.show {
-    display: flex;
-    transform: translateY(0);
-  }
-  
-  .panel-header {
-    position: sticky;
-    top: 0;
-    background: var(--bg-card);
-    border-radius: 16px 16px 0 0;
-    z-index: 10;
-  }
-  
-  /* 添加底部任务切换按钮 */
+
+  /* 附件预览 */
   .mobile-task-toggle {
-    display: flex;
+    display: flex !important;
     position: fixed;
     bottom: 80px;
     right: 20px;
@@ -936,27 +751,21 @@ body {
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     z-index: 999;
-  
+    align-items: center;
     justify-content: center;
+    bottom: calc(80px + env(safe-area-inset-bottom));
   }
-  
+
   .mobile-task-toggle:active {
     transform: scale(0.95);
   }
-  
-  /* 消息发送区域向上移动，避免被遮挡 */
-  .input-area {
-    padding: 12px;
-    padding-bottom: 20px;
-    background: var(--bg-card);
-    border-top: 1px solid var(--border);
-  }
-  
-  /* 附件预览优化 */
+
+  /* 附件预览 */
   .attachments-preview {
     padding: 8px 12px;
+    flex-shrink: 0;
   }
-  
+
   .attachment-item {
     font-size: 11px;
     padding: 4px 8px;
@@ -967,10 +776,6 @@ body {
 @media (min-width: 769px) and (max-width: 1024px) {
   .sidebar {
     width: 240px;
-  }
-  
-  .task-panel {
-    width: 280px;
   }
   
   .message {
@@ -998,326 +803,174 @@ body {
   }
 }
 
-/* 修复布局 - 强制居中 */
-.workspace {
-  flex: 1;
+/* ========================
+   移动端抽屉菜单样式
+   ======================== */
+
+/* 桌面端侧边栏 */
+.desktop-sidebar {
   display: flex;
-  overflow: hidden;
-  max-width: 1320px;
-  margin: 0 auto;
-  width: 100%;
-  padding: 0 20px;
-  box-sizing: border-box;
 }
 
-.content-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.messages-container {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 100%;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.input-area {
-  padding: 16px 24px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-card);
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.task-panel {
-  width: 280px;
-  background: var(--bg-card);
-  border-left: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  box-sizing: border-box;
-}
-
-.top-bar {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--bg-card);
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* 布局修复 - 隐藏右侧任务面板，聊天区域居中 */
-.task-panel,
-.task-panel.show,
-.mobile-task-panel {
-  display: none !important;
-}
-
-.workspace {
-  flex: 1;
-  display: flex;
-  overflow: hidden;
-  max-width: 1200px;
-  margin: 0 auto;
-  width: 100%;
-  padding: 0 24px;
-  box-sizing: border-box;
-}
-
-.content-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  max-width: 100%;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.messages-container {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 100%;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.input-area {
-  padding: 16px 24px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-card);
-  max-width: 100%;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.top-bar {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--bg-card);
-  max-width: 100%;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* Markdown 样式 */
-.message-content h1,
-.message-content h2,
-.message-content h3,
-.message-content h4,
-.message-content h5,
-.message-content h6 {
-  font-size: 1em;
-  font-weight: 600;
-  margin: 0.5em 0;
-  color: var(--text-primary);
-}
-
-.message-content h1 { font-size: 1.25em; }
-.message-content h2 { font-size: 1.15em; }
-.message-content h3 { font-size: 1.05em; }
-
-.message-content p {
-  margin: 0.5em 0;
-}
-
-.message-content ul,
-.message-content ol {
-  margin: 0.5em 0;
-  padding-left: 1.5em;
-}
-
-.message-content li {
-  margin: 0.25em 0;
-}
-
-.message-content code {
-  background: rgba(99, 102, 241, 0.15);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 0.9em;
-  color: var(--primary);
-}
-
-.message-content pre {
-  background: var(--bg-dark);
-  padding: 12px;
+/* 移动端菜单切换按钮 */
+.mobile-menu-toggle {
+  display: none;
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1001;
+  width: 40px;
+  height: 40px;
   border-radius: 8px;
-  overflow-x: auto;
-  margin: 0.5em 0;
-}
-
-.message-content pre code {
-  background: transparent;
-  padding: 0;
+  background: var(--bg-card);
   color: var(--text-primary);
-}
-
-.message-content blockquote {
-  border-left: 3px solid var(--primary);
-  margin: 0.5em 0;
-  padding-left: 1em;
-  color: var(--text-secondary);
-}
-
-.message-content a {
-  color: var(--primary);
-  text-decoration: none;
-}
-
-.message-content a:hover {
-  text-decoration: underline;
-}
-
-.message-content table {
-  border-collapse: collapse;
-  margin: 0.5em 0;
-  width: 100%;
-}
-
-.message-content th,
-.message-content td {
   border: 1px solid var(--border);
-  padding: 8px 12px;
-  text-align: left;
-}
-
-.message-content th {
-  background: var(--bg-hover);
-}
-
-.message-content hr {
-  border: none;
-  border-top: 1px solid var(--border);
-  margin: 1em 0;
-}
-
-.message-content strong {
-  font-weight: 600;
-}
-
-.message-content em {
-  font-style: italic;
-}
-
-.message-content del,
-.message-content s {
-  text-decoration: line-through;
-  color: var(--text-secondary);
-}
-
-/* 任务项底部 */
-.task-item-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 4px;
-}
-
-/* 任务操作按钮 */
-.task-actions {
-  display: flex;
-  gap: 4px;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.task-item:hover .task-actions {
-  opacity: 1;
-}
-
-.task-action-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  border: none;
-  background: transparent;
+  font-size: 20px;
   cursor: pointer;
-  display: flex;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   align-items: center;
   justify-content: center;
-  font-size: 12px;
   transition: all 0.2s;
 }
 
-.task-action-btn:hover {
-  background: var(--bg-hover);
+.mobile-menu-toggle:active {
+  transform: scale(0.95);
 }
 
-.task-delete-btn:hover {
-  background: rgba(239, 68, 68, 0.2);
+/* 移动端遮罩层 */
+.mobile-menu-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1002;
 }
 
-/* 任务编辑表单 */
-.task-edit-form {
-  display: flex;
-  gap: 4px;
-  width: 100%;
+/* 移动端左侧抽屉 */
+.mobile-menu-drawer {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 280px;
+  height: 100%;
+  height: 100dvh;
+  background: var(--bg-card);
+  z-index: 1003;
+  flex-direction: column;
+  transform: translateX(-100%);
+  transition: transform 0.3s ease;
+  overflow: hidden;
 }
 
-.task-edit-input {
+.mobile-menu-drawer.open {
+  transform: translateX(0);
+}
+
+/* 移动端菜单头部 */
+.mobile-menu-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mobile-menu-header .logo {
+  margin-bottom: 12px;
+}
+
+/* 移动端菜单区域 */
+.mobile-menu-section {
   flex: 1;
-  padding: 4px 8px;
-  border: 1px solid var(--primary);
-  border-radius: 4px;
-  background: var(--bg-dark);
-  color: var(--text-primary);
-  font-size: 14px;
-  outline: none;
+  overflow-y: auto;
+  padding: 12px;
+  -webkit-overflow-scrolling: touch;
 }
 
-.task-edit-save,
-.task-edit-cancel {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  border: none;
-  cursor: pointer;
+/* 移动端功能按钮区域 */
+.mobile-menu-actions {
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-action-btn {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 12px;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 16px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 15px;
+  transition: all 0.2s;
 }
 
-.task-edit-save {
-  background: var(--success);
-  color: white;
+.menu-action-btn:hover {
+  border-color: var(--primary);
+  background: rgba(99, 102, 241, 0.1);
 }
 
-.task-edit-cancel {
-  background: var(--error);
-  color: white;
+.menu-action-btn.active {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.menu-action-btn span:first-child {
+  font-size: 18px;
+}
+
+/* ========================
+   移动端响应式覆盖
+   ======================== */
+@media (max-width: 768px) {
+  /* 隐藏旧样式 */
+  .mobile-task-toggle,
+  .task-panel.mobile-task-panel {
+    display: none !important;
+  }
+
+  /* 隐藏桌面侧边栏 */
+  .desktop-sidebar {
+    display: none !important;
+  }
+
+  /* 显示移动端菜单 */
+  .mobile-menu-toggle {
+    display: flex;
+  }
+
+  .mobile-menu-overlay {
+    display: block;
+  }
+
+  .mobile-menu-drawer {
+    display: flex;
+  }
+
+  /* 主内容区全屏 */
+  .main-content {
+    margin-top: 0 !important;
+    height: 100% !important;
+    height: 100dvh !important;
+  }
+
+  /* 隐藏顶部栏 */
+  .top-bar {
+    display: none !important;
+  }
+
+  /* 右侧面板隐藏 */
+  .task-panel {
+    display: none !important;
+  }
 }

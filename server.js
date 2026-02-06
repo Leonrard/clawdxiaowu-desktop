@@ -225,6 +225,20 @@ app.post('/api/chat', async (req, res) => {
   try {
     const { message, taskId, files, history = [] } = req.body;
     
+    // ============ 任务状态管理 ============
+    // 发消息时：将任务状态设为"进行中"
+    let activeTaskId = taskId;
+    
+    if (db && taskId) {
+      // 1. 发消息时，立即将任务状态设为"进行中"
+      await db.collection('tasks').updateOne(
+        { _id: new ObjectId(taskId) },
+        { $set: { status: 'progress', group: 'in_progress', updatedAt: new Date() } }
+      );
+      console.log(`📋 任务 ${taskId} → progress（发消息时）`);
+    }
+    // ============ 任务状态管理结束 ============
+    
     // 解析附件内容
     let attachmentContent = '';
     let parsedFiles = [];
@@ -320,16 +334,23 @@ app.post('/api/chat', async (req, res) => {
     }
     
     // 保存AI回复
-    if (db && taskId) {
+    if (db && activeTaskId) {
       await db.collection('messages').insertOne({
-        taskId,
+        taskId: activeTaskId,
         role: 'assistant',
         content: response,
         createdAt: new Date()
       });
+      
+      // AI回复后，将任务状态设为"已完成"
+      await db.collection('tasks').updateOne(
+        { _id: new ObjectId(activeTaskId) },
+        { $set: { status: 'completed', group: 'today', updatedAt: new Date() } }
+      );
+      console.log(`📋 任务 ${activeTaskId} → completed（AI回复完成）`);
     }
     
-    res.json({ success: true, response, parsedFiles });
+    res.json({ success: true, response, parsedFiles, activeTaskId });
   } catch (error) {
     console.error('处理消息失败:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -491,9 +512,9 @@ async function start() {
     await initDefaultData();
   }
 
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
-    console.log(`📁 File uploads available at http://localhost:${PORT}/uploads`);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
+    console.log(`📁 File uploads available at http://0.0.0.0:${PORT}/uploads`);
     if (db) {
       console.log(`🗄️  MongoDB connected: ${DB_NAME}`);
     } else {

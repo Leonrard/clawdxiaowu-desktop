@@ -9,7 +9,7 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
 // 获取任务ID（兼容 id 和 _id）
 const getTaskId = (task) => task?.id || task?._id;
 
-function ContentArea({ task }) {
+function ContentArea({ task, onTaskStatusChange }) {
   // 初始状态根据是否有任务来决定
   const initialMessages = task ? [] : [{
     id: 1,
@@ -161,7 +161,7 @@ function ContentArea({ task }) {
           message: messageContent,
           taskId: getTaskId(task),
           files: uploadedFiles,
-          history: messages // 发送历史消息记录
+          history: messages
         })
       });
 
@@ -170,8 +170,12 @@ function ContentArea({ task }) {
       }
 
       const data = await res.json();
-      console.log('响应数据:', data);
 
+      // 收到后端响应后，刷新任务状态（此时状态已改为"进行中"）
+      if (onTaskStatusChange) {
+        onTaskStatusChange();
+      }
+      
       // AI回复后，只更新本地消息，不重新获取（避免覆盖本地对话）
       const aiMessage = {
         id: Date.now() + 1,
