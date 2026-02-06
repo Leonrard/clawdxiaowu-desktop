@@ -245,6 +245,11 @@ function ContentArea({ task, onTaskStatusChange }) {
     setAttachments(prev => prev.filter(f => f.name !== fileName));
   };
 
+  // 添加处理过程状态
+  const [processSteps, setProcessSteps] = useState([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingComplete, setProcessingComplete] = useState(false);
+
   const handleSend = async () => {
     if (!input.trim() && attachments.length === 0) return;
 
@@ -274,13 +279,18 @@ function ContentArea({ task, onTaskStatusChange }) {
     setMessages(prev => [...prev, userMessage]);
     setInput('');
     setAttachments([]);
-    setIsTyping(true);
+    setIsProcessing(true);
+    setProcessSteps([]);
+    setProcessingComplete(false);
 
+    // 添加用户消息到列表
+    const userMsgId = Date.now();
+    
     try {
-      // 发送消息（传递图片URL数组给后端）
       const imageUrls = imageAttachments.map(a => a.url);
       
-      const res = await fetch(`${API_BASE}/chat`, {
+      // 使用 SSE 流式接口
+      const response = await fetch(`${API_BASE}/chat/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -292,27 +302,79 @@ function ContentArea({ task, onTaskStatusChange }) {
         })
       });
 
-      if (!res.ok) {
-        throw new Error(`HTTP error! status: ${res.status}`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const data = await res.json();
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let aiResponse = '';
 
-      // 收到后端响应后，刷新任务状态（此时状态已改为"进行中"）
-      if (onTaskStatusChange) {
-        onTaskStatusChange();
+      // 读取 SSE 流
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+        
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const event = JSON.parse(line.slice(6));
+              
+              if (event.type === 'process') {
+                // 更新处理步骤
+                setProcessSteps(prev => {
+                  const existing = prev.findIndex(s => s.step === event.step);
+                  if (existing >= 0) {
+                    const updated = [...prev];
+                    updated[existing] = event;
+                    return updated;
+                  }
+                  return [...prev, event];
+                });
+              } else if (event.type === 'complete') {
+                // 处理 complete 事件
+                let aiResponse = event.response;
+                
+                // 如果 response 是 JSON 字符串，尝试解析并提取 text
+                if (typeof aiResponse === 'string' && aiResponse.trim().startsWith('{')) {
+                  try {
+                    const parsed = JSON.parse(aiResponse);
+                    if (parsed.payloads && parsed.payloads.length > 0) {
+                      // 提取所有 payloads 中的 text
+                      aiResponse = parsed.payloads.map(p => p.text).filter(t => t).join('\n\n');
+                    } else if (parsed.text) {
+                      aiResponse = parsed.text;
+                    }
+                  } catch (e) {
+                    // 解析失败，使用原始字符串
+                    console.warn('解析 response JSON 失败:', e.message);
+                  }
+                }
+                
+                setProcessingComplete(true);
+                
+                // 添加 AI 回复
+                const aiMessage = {
+                  id: Date.now() + 1,
+                  role: 'assistant',
+                  content: aiResponse || '收到！我已经理解你的需求。'
+                };
+                setMessages(prev => [...prev, aiMessage]);
+                
+                // 刷新任务状态
+                if (onTaskStatusChange) {
+                  onTaskStatusChange();
+                }
+              }
+            } catch (e) {
+              // 忽略解析错误
+            }
+          }
+        }
       }
-      
-      // AI回复后，只更新本地消息，不重新获取（避免覆盖本地对话）
-      const aiMessage = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: data.response || '收到！我已经理解你的需求。'
-      };
-      setMessages(prev => [...prev, aiMessage]);
-      
-      // 清空附件
-      setAttachments([]);
       
     } catch (error) {
       console.error('发送失败:', error);
@@ -323,7 +385,7 @@ function ContentArea({ task, onTaskStatusChange }) {
       };
       setMessages(prev => [...prev, aiMessage]);
     } finally {
-      setIsTyping(false);
+      setIsProcessing(false);
     }
   };
 
@@ -347,7 +409,56 @@ function ContentArea({ task, onTaskStatusChange }) {
             </div>
           </div>
         ))}
-        {isTyping && (
+        
+        {/* 处理过程显示 */}
+        {isProcessing && (
+          <div className="message assistant">
+            <div className="message-avatar">⚙️</div>
+            <div className="message-content">
+              <div className="process-container">
+                {processSteps.map((step, index) => (
+                  <div key={index} className={`process-step step-${step.step}`}>
+                    <div className="step-header">
+                      <span className={`step-icon ${step.progress === 100 ? 'completed' : ''}`}>
+                        {step.step === 'start' && '🚀'}
+                        {step.step === 'images' && '🖼️'}
+                        {step.step === 'parsing' && '📄'}
+                        {step.step === 'thinking' && '🧠'}
+                        {step.step === 'tools' && '🔧'}
+                        {step.step === 'skills' && '🛠️'}
+                        {step.step === 'complete' && '✅'}
+                      </span>
+                      <span className="step-title">{step.detail}</span>
+                      {step.progress !== null && (
+                        <span className="step-progress">{step.progress}%</span>
+                      )}
+                    </div>
+                    {step.progress !== null && (
+                      <div className="progress-bar">
+                        <div 
+                          className="progress-fill" 
+                          style={{ width: `${step.progress}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {/* 处理完成提示 */}
+        {processingComplete && (
+          <div className="message assistant">
+            <div className="message-avatar">✅</div>
+            <div className="message-content">
+              <p style={{ color: '#10b981' }}>处理完成！</p>
+            </div>
+          </div>
+        )}
+        
+        {!isProcessing && !processingComplete && isTyping && (
           <div className="message assistant">
             <div className="message-avatar">🤖</div>
             <div className="message-content">

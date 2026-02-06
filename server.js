@@ -221,7 +221,227 @@ app.get('/api/tasks/:id/messages', async (req, res) => {
   }
 });
 
-// 发送消息
+// 发送消息 - SSE 流式版本
+app.post('/api/chat/stream', async (req, res) => {
+  try {
+    const { message, taskId, files, imageUrls = [], history = [] } = req.body;
+    
+    // 设置 SSE headers
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no'); // 禁用 nginx 缓冲
+    
+    const sendEvent = (data) => {
+      res.write(`data: ${JSON.stringify(data)}\n\n`);
+    };
+    
+    const sendProcess = (step, detail, progress = null) => {
+      sendEvent({
+        type: 'process',
+        step,
+        detail,
+        progress,
+        timestamp: new Date().toISOString()
+      });
+    };
+    
+    // ============ 任务状态管理 ============
+    let activeTaskId = taskId;
+    
+    if (db && taskId) {
+      await db.collection('tasks').updateOne(
+        { _id: new ObjectId(taskId) },
+        { $set: { status: 'progress', group: 'in_progress', updatedAt: new Date() } }
+      );
+      console.log(`📋 任务 ${taskId} → progress`);
+    }
+    
+    // 发送处理过程
+    sendProcess('start', '开始处理你的请求...', 0);
+    
+    // 检查图片
+    if (imageUrls && imageUrls.length > 0) {
+      sendProcess('images', `检测到 ${imageUrls.length} 张图片`, 10);
+    }
+    
+    // 解析附件
+    let attachmentContent = '';
+    let parsedFiles = [];
+    
+    if (files && files.length > 0) {
+      sendProcess('parsing', '正在解析附件...', 20);
+      let parsedCount = 0;
+      for (const file of files) {
+        if (file.path && fs.existsSync(file.path)) {
+          try {
+            const parsed = await parseDocument(file.path);
+            attachmentContent += parsed.content;
+            parsedFiles.push({ name: file.name, type: parsed.type, parsed: true });
+            parsedCount++;
+            sendProcess('parsing', `已解析 ${parsedCount}/${files.length} 个附件`, 20 + (parsedCount / files.length) * 20);
+          } catch (parseError) {
+            parsedFiles.push({ name: file.name, type: '解析失败', error: parseError.message });
+          }
+        }
+      }
+    }
+    
+    // 构建消息
+    const fullMessage = message + attachmentContent;
+    let historyContext = '';
+    if (history && history.length > 0) {
+      historyContext = history
+        .filter(m => m.role !== 'system')
+        .map(m => `${m.role === 'user' ? '用户' : '助手'}: ${m.content}`)
+        .join('\n\n');
+    }
+    const fullContext = historyContext 
+      ? `以下是之前的对话历史：\n\n${historyContext}\n\n---\n\n用户最新消息：\n${fullMessage}`
+      : fullMessage;
+    
+    // 保存用户消息
+    if (db && taskId) {
+      await db.collection('messages').insertOne({
+        taskId,
+        role: 'user',
+        content: message,
+        files: parsedFiles.length > 0 ? parsedFiles : files,
+        createdAt: new Date()
+      });
+    }
+    
+    sendProcess('thinking', 'AI 正在思考...', 50);
+    
+    // 调用 AI
+    let response = `收到！我已经理解你的需求。`;
+    let toolCalls = [];
+    
+    try {
+      const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullContext)} --json`;
+      console.log('🤖 调用 Clawdbot Agent...');
+      
+      const result = await new Promise((resolve, reject) => {
+        exec(command, {
+          encoding: 'utf-8',
+          timeout: 120000,
+          maxBuffer: 20 * 1024 * 1024
+        }, (error, stdout, stderr) => {
+          if (error) reject(error);
+          else resolve(stdout);
+        });
+      });
+      
+      try {
+        // 提取 JSON（OpenClaw 输出可能被日志包围）
+        let jsonText = result;
+        
+        // 查找 { 开头的 JSON
+        const jsonStart = result.indexOf('{');
+        const jsonEnd = result.lastIndexOf('}');
+        
+        if (jsonStart >= 0 && jsonEnd > jsonStart) {
+          jsonText = result.substring(jsonStart, jsonEnd + 1);
+          console.log('📦 提取 JSON 部分:', jsonText.substring(0, 200));
+        }
+        
+        const parsedResult = JSON.parse(jsonText);
+        
+        // 提取 text 或 payloads
+        if (parsedResult.payloads && parsedResult.payloads.length > 0) {
+          response = parsedResult.payloads.map(p => p.text || '').filter(t => t).join('\n\n');
+        } else if (parsedResult.text) {
+          response = parsedResult.text;
+        }
+        
+        // 检测工具调用
+        if (result.includes('exec') || result.includes('python3') || result.includes('clawhub')) {
+          const toolMatch = result.match(/(python3|exec|bash|clawhub)/g);
+          if (toolMatch) {
+            toolCalls = [...new Set(toolMatch)];
+            sendProcess('tools', `检测到工具调用: ${toolCalls.join(', ')}`, 70);
+          }
+        }
+        
+        // 检测技能使用
+        if (result.includes('skill') || result.includes('SKILL')) {
+          const skillMatch = result.match(/skill[:\s]+([^\n,.]+)/gi);
+          if (skillMatch) {
+            const skills = [...new Set(skillMatch.map(s => s.replace(/skill[:\s]+/i, '').trim()))];
+            sendProcess('skills', `使用技能: ${skills.join(', ')}`, 80);
+          }
+        }
+        
+        console.log('✅ AI 回复成功:', response.substring(0, 100));
+      } catch (parseError) {
+        console.warn('JSON 解析失败，尝试提取文本:', parseError.message);
+        
+        // 如果 JSON 解析失败，尝试提取工具调用信息
+        const toolKeywords = ['python3', 'exec', 'bash', 'node', 'clawhub', 'generate', 'create'];
+        for (const keyword of toolKeywords) {
+          if (result.includes(keyword)) {
+            toolCalls.push(keyword);
+          }
+        }
+        if (toolCalls.length > 0) {
+          sendProcess('tools', `执行命令: ${[...new Set(toolCalls)].join(' | ')}`, 70);
+        }
+        
+        // 尝试从日志中提取有效内容
+        const lines = result.split('\n');
+        const meaningfulLines = lines.filter(l => 
+          !l.startsWith('[plugins]') && 
+          !l.includes('Registered') &&
+          l.trim().length > 10
+        );
+        
+        if (meaningfulLines.length > 0) {
+          response = meaningfulLines.join('\n').substring(0, 500);
+        } else {
+          response = '处理完成';
+        }
+      }
+    } catch (error) {
+      console.error('❌ AI 调用失败:', error.message);
+      response = `处理过程中遇到问题：${error.message}`;
+    }
+    
+    sendProcess('complete', '处理完成', 100);
+    
+    // 保存 AI 回复
+    if (db && taskId) {
+      await db.collection('messages').insertOne({
+        taskId,
+        role: 'assistant',
+        content: response,
+        createdAt: new Date()
+      });
+      
+      // 更新任务状态为已完成
+      await db.collection('tasks').updateOne(
+        { _id: new ObjectId(activeTaskId) },
+        { $set: { status: 'completed', group: 'today', updatedAt: new Date() } }
+      );
+      console.log(`📋 任务 ${activeTaskId} → completed`);
+    }
+    
+    // 发送最终结果
+    sendEvent({
+      type: 'complete',
+      response,
+      parsedFiles,
+      activeTaskId
+    });
+    
+    res.end();
+  } catch (error) {
+    console.error('处理消息失败:', error);
+    res.write(`data: ${JSON.stringify({ type: 'error', error: error.message })}\n\n`);
+    res.end();
+  }
+});
+
+// 发送消息（兼容旧版本）
 app.post('/api/chat', async (req, res) => {
   try {
     const { message, taskId, files, imageUrls = [], history = [] } = req.body;
@@ -303,7 +523,9 @@ app.post('/api/chat', async (req, res) => {
     }
     
     // 调用 Clawdbot Agent 处理（异步）
-    let response = `收到！我已经理解你的需求。`;
+    let responseText = `收到！我已经理解你的需求。`;
+    let fullResponse = null; // 保存完整响应用于调试
+    
     try {
       // 使用固定会话 ID 复用会话（更快）
       const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullContext)} --json`;
@@ -313,8 +535,8 @@ app.post('/api/chat', async (req, res) => {
       const result = await new Promise((resolve, reject) => {
         exec(command, {
           encoding: 'utf-8',
-          timeout: 60000,
-          maxBuffer: 10 * 1024 * 1024
+          timeout: 120000,
+          maxBuffer: 20 * 1024 * 1024
         }, (error, stdout, stderr) => {
           if (error) {
             reject(error);
@@ -324,31 +546,49 @@ app.post('/api/chat', async (req, res) => {
         });
       });
       
-      // 尝试解析 JSON，处理可能的日志输出
-      const jsonMatch = result.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        try {
-          const aiData = JSON.parse(jsonMatch[0]);
-          if (aiData && aiData.payloads && aiData.payloads.length > 0) {
-            response = aiData.payloads[0].text || `收到！我已经理解你的需求。`;
-          } else {
-            response = result.trim();
-          }
-        } catch (e) {
-          response = result.trim();
+      fullResponse = result;
+      console.log('📦 OpenClaw 返回原始结果:', result.substring(0, 500));
+      
+      // 尝试解析 JSON，提取 text 字段
+      try {
+        const aiData = JSON.parse(result);
+        
+        // 如果有 payloads，提取所有文本
+        if (aiData && aiData.payloads && aiData.payloads.length > 0) {
+          responseText = aiData.payloads.map(p => p.text || '').filter(t => t).join('\n\n');
+        } else if (aiData && aiData.text) {
+          // 直接是文本
+          responseText = aiData.text;
+        } else {
+          responseText = result.trim();
         }
-      } else {
-        response = result.trim();
+      } catch (parseError) {
+        // 如果不是 JSON，尝试提取 AI 回复内容
+        const textMatch = result.match(/"text":\s*"([^"]+)"/);
+        if (textMatch) {
+          responseText = textMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+        } else {
+          // 去除日志，保留最后的 JSON
+          const jsonMatch = result.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            try {
+              const aiData = JSON.parse(jsonMatch[0]);
+              if (aiData && aiData.payloads && aiData.payloads.length > 0) {
+                responseText = aiData.payloads.map(p => p.text || '').filter(t => t).join('\n\n');
+              }
+            } catch {
+              responseText = result.trim();
+            }
+          } else {
+            responseText = result.trim();
+          }
+        }
       }
       
-      console.log('✅ Agent 处理完成');
+      console.log('✅ Agent 处理完成，提取文本:', responseText.substring(0, 100));
     } catch (aiError) {
-      console.error('Clawdbot调用失败:', aiError.message);
-      response = `收到！我已经理解你的需求。\n\n`;
-      if (parsedFiles.length > 0) {
-        response += `已解析 ${parsedFiles.length} 个附件。\n`;
-      }
-      response += `正在处理中，请稍候...`;
+      console.error('❌ Agent 调用失败:', aiError.message);
+      responseText = `收到！我已经理解你的需求。\n\n处理时遇到问题：${aiError.message}`;
     }
     
     // 保存AI回复
@@ -356,7 +596,7 @@ app.post('/api/chat', async (req, res) => {
       await db.collection('messages').insertOne({
         taskId: activeTaskId,
         role: 'assistant',
-        content: response,
+        content: responseText,
         createdAt: new Date()
       });
       
@@ -367,8 +607,6 @@ app.post('/api/chat', async (req, res) => {
       );
       console.log(`📋 任务 ${activeTaskId} → completed（AI回复完成）`);
     }
-    
-    res.json({ success: true, response, parsedFiles, activeTaskId });
   } catch (error) {
     console.error('处理消息失败:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -565,28 +803,6 @@ app.post('/api/image-understand', async (req, res) => {
   }
 });
 // ============ 图像识别 API 结束 ============
-
-// 启动服务器
-async function start() {
-  // 连接数据库
-  await connectDB();
-  
-  if (db) {
-    await initDefaultData();
-  }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
-    console.log(`📁 File uploads available at http://0.0.0.0:${PORT}/uploads`);
-    if (db) {
-      console.log(`🗄️  MongoDB connected: ${DB_NAME}`);
-    } else {
-      console.log(`⚠️  MongoDB 未连接，使用内存模式`);
-    }
-  });
-}
-
-start();
 
 // ============ 技能管理 API ============
 
@@ -802,4 +1018,136 @@ app.delete('/api/skills/:skillName', async (req, res) => {
 });
 
 // ============ 技能管理 API 结束 ============
+
+// ============ 登录认证 API ============
+
+// 简单密钥（生产环境应使用环境变量）
+const JWT_SECRET = process.env.JWT_SECRET || 'clawd-leo-secret-key-2024';
+
+// 用户配置（可后续扩展为从数据库读取）
+const USERS = {
+  'clawdleo': 'jsyc1993',
+  'admin': 'admin123',
+  'leo': 'leopassword'
+};
+
+// 生成简单 token
+function generateToken(username) {
+  const payload = { username, time: Date.now() };
+  return Buffer.from(JSON.stringify(payload)).toString('base64');
+}
+
+// 验证 token
+function verifyToken(token) {
+  try {
+    const payload = JSON.parse(Buffer.from(token, 'base64').toString());
+    // Token 有效期 24 小时
+    if (Date.now() - payload.time > 24 * 60 * 60 * 1000) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+// 登录中间件
+function authMiddleware(req, res, next) {
+  const authHeader = req.headers.authorization;
+  
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ success: false, message: '未授权' });
+  }
+  
+  const token = authHeader.substring(7);
+  const payload = verifyToken(token);
+  
+  if (!payload) {
+    return res.status(401).json({ success: false, message: '登录已过期' });
+  }
+  
+  req.user = payload;
+  next();
+}
+
+// 登录接口
+app.post('/api/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    
+    if (!username || !password) {
+      return res.status(400).json({ success: false, message: '用户名和密码不能为空' });
+    }
+    
+    // 验证用户
+    if (USERS[username] !== password) {
+      // 记录登录失败
+      if (db) {
+        await db.collection('login_logs').insertOne({
+          username,
+          success: false,
+          ip: req.ip,
+          userAgent: req.headers['user-agent'],
+          time: new Date()
+        });
+      }
+      return res.status(401).json({ success: false, message: '用户名或密码错误' });
+    }
+    
+    // 生成 token
+    const token = generateToken(username);
+    
+    // 记录登录成功
+    if (db) {
+      await db.collection('login_logs').insertOne({
+        username,
+        success: true,
+        ip: req.ip,
+        userAgent: req.headers['user-agent'],
+        time: new Date()
+      });
+    }
+    
+    console.log(`✅ 用户 ${username} 登录成功`);
+    
+    res.json({
+      success: true,
+      message: '登录成功',
+      token,
+      username
+    });
+  } catch (error) {
+    console.error('登录失败:', error);
+    res.status(500).json({ success: false, message: '登录失败' });
+  }
+});
+
+// 验证 token 接口
+app.get('/api/auth-check', authMiddleware, (req, res) => {
+  res.json({
+    success: true,
+    username: req.user.username
+  });
+});
+
+// 登出接口（前端清除 token 即可，这里只做日志）
+app.post('/api/logout', authMiddleware, async (req, res) => {
+  console.log(`👋 用户 ${req.user.username} 登出`);
+  res.json({ success: true, message: '已登出' });
+});
+
+// ============ 登录认证 API 结束 ============
+
+// 启动服务器
+async function startServer() {
+  await connectDB();
+  await initDefaultData();
+  
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 服务器已启动: http://localhost:${PORT}`);
+    console.log(`📝 API 文档: http://localhost:${PORT}/api`);
+  });
+}
+
+startServer();
 

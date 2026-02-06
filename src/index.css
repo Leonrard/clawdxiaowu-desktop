@@ -283,7 +283,7 @@ body {
   overflow: hidden;
   padding: 24px;
   padding-top: 60px;
-  padding-bottom: 220px;
+  padding-bottom: 50px;
   position: relative;
 }
 
@@ -714,7 +714,7 @@ body {
 
   /* 消息容器移动端 */
   .messages-container {
-    padding-bottom: 24px;
+    padding-bottom: 50px;
     margin-left: 0 !important;
     width: 100% !important;
   }
@@ -1033,4 +1033,130 @@ body {
 
 .image-download-btn:active {
   transform: scale(0.95);
+}
+
+/* 处理过程显示 */
+.process-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.process-step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  background: rgba(99, 102, 241, 0.1);
+  border-radius: 10px;
+  border-left: 3px solid var(--primary);
+  animation: stepAppear 0.3s ease-out;
+}
+
+@keyframes stepAppear {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.step-icon {
+  font-size: 18px;
+  animation: iconPulse 1.5s ease-in-out infinite;
+}
+
+.step-icon.completed {
+  animation: none;
+}
+
+@keyframes iconPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+.step-title {
+  flex: 1;
+  font-size: 14px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.step-progress {
+  font-size: 13px;
+  color: var(--primary);
+  font-weight: 600;
+  min-width: 40px;
+  text-align: right;
+}
+
+.progress-bar {
+  height: 4px;
+  background: rgba(99, 102, 241, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), #818cf8);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+  animation: progressPulse 2s ease-in-out infinite;
+}
+
+@keyframes progressPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+/* 不同步骤类型的样式 */
+.step-images {
+  border-left-color: #ec4899;
+  background: rgba(236, 72, 153, 0.1);
+}
+
+.step-parsing {
+  border-left-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.step-thinking {
+  border-left-color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.step-tools {
+  border-left-color: #06b6d4;
+  background: rgba(6, 182, 212, 0.1);
+}
+
+.step-skills {
+  border-left-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.step-complete {
+  border-left-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+/* 处理完成消息 */
+.message.assistant:last-child .message-content {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }

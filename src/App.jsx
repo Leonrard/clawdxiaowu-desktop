@@ -1,43 +1,83 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import ContentArea from './components/ContentArea';
 import SkillsManager from './components/SkillsManager';
 import FileManager from './components/FileManager';
+import Login from './components/Login';
 
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://localhost:5000/api'
   : `${window.location.protocol}//${window.location.hostname}:5000/api`;
 
+// 获取任务ID（兼容 id 和 _id）
+const getTaskId = (task) => task?.id || task?._id;
+
 function App() {
+  // 所有状态必须在组件顶部定义
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [username, setUsername] = useState('');
+  const [loading, setLoading] = useState(true);
   const [currentTask, setCurrentTask] = useState(null);
   const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [currentView, setCurrentView] = useState('chat');
   const [editingTask, setEditingTask] = useState(null);
   const [editTitle, setEditTitle] = useState('');
 
-  // 获取任务ID（兼容 id 和 _id）
-  const getTaskId = (task) => task?.id || task?._id;
+  // 处理登录
+  const handleLogin = useCallback((user) => {
+    setIsLoggedIn(true);
+    setUsername(user);
+  }, []);
 
-  // 获取任务列表
-  const fetchTasks = async () => {
+  // 处理登出
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('username');
+    setIsLoggedIn(false);
+    setUsername('');
+  }, []);
+
+  // 检查登录状态
+  useEffect(() => {
+    const checkAuth = async () => {
+      const token = localStorage.getItem('authToken');
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/auth-check`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          setIsLoggedIn(true);
+          setUsername(data.username || localStorage.getItem('username') || '');
+        }
+      } catch (err) {
+        console.error('验证登录状态失败:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkAuth();
+  }, []);
+
+  // 获取任务列表 - 修复无限循环问题
+  const fetchTasks = useCallback(async (keepCurrentTask = true) => {
     try {
       const res = await fetch(`${API_BASE}/tasks`);
       const data = await res.json();
       if (data.success) {
-        let currentTaskId = null;
-        if (currentTask) {
-          currentTaskId = getTaskId(currentTask);
-        }
-        
-        setTasks(data.tasks);
-        
-        if (currentTaskId) {
-          const updatedTask = data.tasks.find(t => getTaskId(t) === currentTaskId);
-          if (updatedTask) {
-            setCurrentTask(updatedTask);
-          }
+        // 如果需要保持当前选中的任务，只更新任务列表
+        if (keepCurrentTask && currentTask) {
+          setTasks(data.tasks);
+        } else {
+          setTasks(data.tasks);
+          // 不在这里更新 currentTask，避免循环
         }
       }
     } catch (error) {
@@ -45,13 +85,13 @@ function App() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [API_BASE, currentTask]);
 
   useEffect(() => {
-    if (currentView === 'chat') {
-      fetchTasks();
+    if (currentView === 'chat' && isLoggedIn) {
+      fetchTasks(true);
     }
-  }, [currentView]);
+  }, [currentView, isLoggedIn]); // 移除 fetchTasks 依赖
 
   const handleSelectTask = (task) => {
     setCurrentTask(task);
@@ -150,6 +190,7 @@ function App() {
     setIsMobileMenuOpen(false);
   };
 
+  // 加载中
   if (loading) {
     return (
       <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -158,6 +199,12 @@ function App() {
     );
   }
 
+  // 未登录
+  if (!isLoggedIn) {
+    return <Login onLogin={handleLogin} />;
+  }
+
+  // 主界面
   return (
     <div className="app-container">
       {/* 桌面端侧边栏 */}
@@ -270,6 +317,29 @@ function App() {
             <span>文件管理器</span>
           </button>
         </div>
+
+        {/* 登出按钮 */}
+        <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
+          <button
+            onClick={handleLogout}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '12px',
+              background: 'rgba(239, 68, 68, 0.1)',
+              border: '1px solid rgba(239, 68, 68, 0.3)',
+              borderRadius: '8px',
+              color: '#f87171',
+              cursor: 'pointer',
+              fontSize: '14px'
+            }}
+          >
+            <span>🚪</span>
+            <span>退出登录</span>
+          </button>
+        </div>
       </aside>
       
       {/* 主内容区 */}
@@ -373,6 +443,14 @@ function App() {
           >
             <span>📁</span>
             <span>文件管理器</span>
+          </button>
+          <button
+            className="menu-action-btn"
+            onClick={handleLogout}
+            style={{ color: '#f87171' }}
+          >
+            <span>🚪</span>
+            <span>退出登录</span>
           </button>
         </div>
       </div>
