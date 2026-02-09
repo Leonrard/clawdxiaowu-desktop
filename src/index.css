@@ -715,6 +715,7 @@ body {
   /* 消息容器移动端 */
   .messages-container {
     padding-bottom: 50px;
+    margin-bottom: 50px !important;
     margin-left: 0 !important;
     width: 100% !important;
   }
@@ -1159,4 +1160,33 @@ body {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Markdown 表格样式 */
+.message-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.message-content th,
+.message-content td {
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.message-content th {
+  background: var(--bg-hover);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.message-content tr:nth-child(even) {
+  background: rgba(99, 102, 241, 0.05);
+}
+
+.message-content tr:hover {
+  background: rgba(99, 102, 241, 0.1);
 }

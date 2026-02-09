@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -57,7 +58,7 @@ const renderMessageContent = (content) => {
     <div>
       {parts.map((part, index) => {
         if (part.type === 'text') {
-          return <Markdown key={index}>{part.content}</Markdown>;
+          return <Markdown remarkPlugins={[remarkGfm]} key={index}>{part.content}</Markdown>;
         } else {
           const filename = part.url.split('/').pop();
           const isDownloadable = part.url.includes('/downloads/') || part.url.includes('/uploads/');
