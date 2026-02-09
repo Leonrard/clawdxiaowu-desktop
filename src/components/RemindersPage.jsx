@@ -6,8 +6,10 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
 
 function RemindersPage({ onBack, onRefresh }) {
   const [reminders, setReminders] = useState([]);
+  const [tasks, setTasks] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('reminders'); // 'reminders' 或 'tasks'
 
   useEffect(() => {
     fetchReminders();
@@ -70,9 +72,50 @@ function RemindersPage({ onBack, onRefresh }) {
         <button className="back-btn" onClick={onBack}>
           ← 返回
         </button>
-        <h1>🔔 消息提醒</h1>
+        <h1>📋 计划与提醒</h1>
+      </div>
+
+      <div className="tab-bar">
+        <button 
+          className={`tab-btn ${activeTab === 'reminders' ? 'active' : ''}`}
+          onClick={() => setActiveTab('reminders')}
+        >
+          🔔 消息提醒
+          {unreadCount > 0 && <span className="tab-badge">{unreadCount}</span>}
+        </button>
+        <button 
+          className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
+          onClick={() => setActiveTab('tasks')}
+        >
+          📅 定时任务
+        </button>
+      </div>
+
+      {activeTab === 'reminders' ? (
+        <RemindersTab 
+          reminders={reminders}
+          loading={loading}
+          unreadCount={unreadCount}
+          onMarkAsRead={markAsRead}
+          onMarkAllRead={markAllRead}
+          onDelete={deleteReminder}
+          onRefresh={fetchReminders}
+        />
+      ) : (
+        <TasksTab onRefresh={fetchReminders} />
+      )}
+    </div>
+  );
+}
+
+// 消息提醒 Tab
+function RemindersTab({ reminders, loading, unreadCount, onMarkAsRead, onMarkAllRead, onDelete, onRefresh }) {
+  return (
+    <>
+      <div className="reminders-page-header" style={{ padding: '12px 24px' }}>
+        <h1 style={{ fontSize: '16px' }}>🔔 消息提醒</h1>
         {unreadCount > 0 && (
-          <button className="mark-all-read-btn" onClick={markAllRead}>
+          <button className="mark-all-read-btn" onClick={onMarkAllRead}>
             全部已读
           </button>
         )}
@@ -121,7 +164,6 @@ function RemindersPage({ onBack, onRefresh }) {
                     )}
                   </div>
                   
-                  {/* 显示任务内容或执行结果 */}
                   {reminder.taskResult ? (
                     <div className="reminder-result">
                       <div className="result-label">执行结果：</div>
@@ -135,16 +177,14 @@ function RemindersPage({ onBack, onRefresh }) {
                   {!reminder.read && (
                     <button 
                       className="action-btn read-btn"
-                      onClick={() => markAsRead(reminder._id)}
-                      title="标记已读"
+                      onClick={() => onMarkAsRead(reminder._id)}
                     >
                       ✓ 已读
                     </button>
                   )}
                   <button 
                     className="action-btn delete-btn"
-                    onClick={() => deleteReminder(reminder._id)}
-                    title="删除"
+                    onClick={() => onDelete(reminder._id)}
                   >
                     删除
                   </button>
@@ -154,7 +194,159 @@ function RemindersPage({ onBack, onRefresh }) {
           </div>
         )}
       </div>
-    </div>
+    </>
+  );
+}
+
+// 定时任务 Tab
+function TasksTab({ onRefresh }) {
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newTask, setNewTask] = useState({
+    title: '',
+    content: '',
+    scheduledAt: ''
+  });
+
+  useEffect(() => {
+    fetchTasks();
+  }, []);
+
+  const fetchTasks = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/cron-tasks`);
+      const data = await res.json();
+      if (data.success) {
+        setTasks(data.tasks);
+      }
+    } catch (error) {
+      console.error('获取任务失败:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createTask = async () => {
+    if (!newTask.title || !newTask.scheduledAt) {
+      alert('请填写任务名称和执行时间');
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/cron-tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newTask)
+      });
+      const data = await res.json();
+      if (data.success) {
+        setShowCreate(false);
+        setNewTask({ title: '', content: '', scheduledAt: '' });
+        fetchTasks();
+        onRefresh?.();
+      }
+    } catch (error) {
+      console.error('创建任务失败:', error);
+    }
+  };
+
+  const deleteTask = async (id) => {
+    if (!confirm('确定删除该定时任务？')) return;
+    
+    try {
+      await fetch(`${API_BASE}/cron-tasks/${id}`, { method: 'DELETE' });
+      setTasks(tasks.filter(t => t.id !== id));
+    } catch (error) {
+      console.error('删除任务失败:', error);
+    }
+  };
+
+  return (
+    <>
+      <div className="reminders-page-header" style={{ padding: '12px 24px' }}>
+        <h1 style={{ fontSize: '16px' }}>📅 定时任务</h1>
+        <button className="create-task-btn" onClick={() => setShowCreate(true)}>
+          + 创建任务
+        </button>
+      </div>
+
+      {/* 创建任务表单 */}
+      {showCreate && (
+        <div className="create-task-form">
+          <div className="form-group">
+            <label>任务名称</label>
+            <input 
+              type="text" 
+              value={newTask.title}
+              onChange={e => setNewTask({...newTask, title: e.target.value})}
+              placeholder="如：喝水提醒"
+            />
+          </div>
+          <div className="form-group">
+            <label>提醒内容</label>
+            <textarea 
+              value={newTask.content}
+              onChange={e => setNewTask({...newTask, content: e.target.value})}
+              placeholder="如：该喝水了！"
+              rows={3}
+            />
+          </div>
+          <div className="form-group">
+            <label>执行时间</label>
+            <input 
+              type="datetime-local" 
+              value={newTask.scheduledAt}
+              onChange={e => setNewTask({...newTask, scheduledAt: e.target.value})}
+            />
+          </div>
+          <div className="form-actions">
+            <button className="cancel-btn" onClick={() => setShowCreate(false)}>取消</button>
+            <button className="submit-btn" onClick={createTask}>创建</button>
+          </div>
+        </div>
+      )}
+
+      <div className="reminders-page-content">
+        {loading ? (
+          <div className="loading">加载中...</div>
+        ) : tasks.length === 0 ? (
+          <div className="empty">
+            <div className="empty-icon">📅</div>
+            <div className="empty-text">暂无定时任务</div>
+            <button className="create-first-btn" onClick={() => setShowCreate(true)}>
+              创建第一个任务
+            </button>
+          </div>
+        ) : (
+          <div className="tasks-list">
+            {tasks.map(task => (
+              <div key={task.id} className={`task-item ${task.status}`}>
+                <div className="task-info">
+                  <div className="task-title">{task.title}</div>
+                  <div className="task-time">
+                    📅 {new Date(task.scheduledAt).toLocaleString('zh-CN')}
+                  </div>
+                  <div className="task-content">{task.content}</div>
+                </div>
+                <div className="task-status-badge">
+                  {task.status === 'pending' && <span className="pending-badge">待执行</span>}
+                  {task.status === 'running' && <span className="running-badge">进行中</span>}
+                  {task.status === 'completed' && <span className="sent-badge">已完成</span>}
+                  {task.status === 'failed' && <span className="failed-badge">失败</span>}
+                </div>
+                <button 
+                  className="delete-task-btn"
+                  onClick={() => deleteTask(task.id)}
+                >
+                  🗑️
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

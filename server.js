@@ -1422,6 +1422,104 @@ app.post('/api/logout', authMiddleware, async (req, res) => {
 
 // ============ 登录认证 API 结束 ============
 
+// ============ 定时任务 API ============
+
+// 获取定时任务列表
+app.get('/api/cron-tasks', async (req, res) => {
+  try {
+    if (!db) {
+      return res.json({ success: true, tasks: [] });
+    }
+    
+    const tasks = await db.collection('cron_tasks')
+      .find({})
+      .sort({ scheduledAt: 1 })
+      .toArray();
+    
+    const formattedTasks = tasks.map(t => ({
+      id: t._id.toString(),
+      title: t.title,
+      content: t.content,
+      scheduledAt: t.scheduledAt,
+      status: t.status || 'pending',
+      createdAt: t.createdAt,
+      executedAt: t.executedAt
+    }));
+    
+    res.json({ success: true, tasks: formattedTasks });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 创建定时任务
+app.post('/api/cron-tasks', async (req, res) => {
+  try {
+    const { title, content, scheduledAt } = req.body;
+    
+    const task = {
+      title: title || '定时任务',
+      content: content || '',
+      scheduledAt: scheduledAt ? new Date(scheduledAt) : new Date(),
+      status: 'pending',
+      createdAt: new Date(),
+      executedAt: null
+    };
+    
+    if (db) {
+      const result = await db.collection('cron_tasks').insertOne(task);
+      task._id = result.insertedId;
+    }
+    
+    // 尝试创建 OpenClaw cron 任务
+    try {
+      const { cron } = await import('./gateway.cjs');
+      const scheduledMs = new Date(scheduledAt).getTime();
+      if (scheduledMs > Date.now()) {
+        await cron.add({
+          name: title,
+          schedule: { kind: 'at', atMs: scheduledMs },
+          payload: { 
+            kind: 'agentTurn', 
+            message: `${title}: ${content}` 
+          },
+          sessionTarget: 'isolated'
+        });
+      }
+    } catch (e) {
+      console.log('创建 cron 任务失败（不影响本地存储）:', e.message);
+    }
+    
+    res.json({ 
+      success: true, 
+      task: {
+        ...task,
+        id: task._id?.toString() || Date.now().toString()
+      },
+      message: '定时任务创建成功'
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 删除定时任务
+app.delete('/api/cron-tasks/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (db) {
+      await db.collection('cron_tasks').deleteOne({ _id: new ObjectId(id) });
+    }
+    
+    res.json({ success: true, message: '任务已删除' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============ 定时任务 API 结束 ============
+
 // 启动服务器
 async function startServer() {
   await connectDB();
