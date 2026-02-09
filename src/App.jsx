@@ -296,7 +296,10 @@ function App() {
         {/* 消息提醒入口 */}
         <div style={{ 
           padding: '12px', 
-          borderTop: '1px solid var(--border)'
+          borderTop: '1px solid var(--border)',
+          position: 'relative',
+          overflow: 'visible',
+          zIndex: 1001
         }}>
           <button
             onClick={() => setShowReminders(!showReminders)}
