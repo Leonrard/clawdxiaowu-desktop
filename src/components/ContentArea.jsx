@@ -24,7 +24,10 @@ const formatMessageTime = (date) => {
   const day = msgTime.getDate();
   const hours = msgTime.getHours();
   const minutes = msgTime.getMinutes();
+  const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
   
+  // 日期格式：今天/昨天/XX年XX月XX日（去年及更早显示年份）
+  const currentYear = now.getFullYear();
   let dateStr;
   const msgDate = new Date(year, month - 1, day);
   
@@ -32,11 +35,11 @@ const formatMessageTime = (date) => {
     dateStr = '今天';
   } else if (msgDate.getTime() === yesterday.getTime()) {
     dateStr = '昨天';
+  } else if (year === currentYear) {
+    dateStr = `${month}月${day}日`;
   } else {
     dateStr = `${year}年${month}月${day}日`;
   }
-  
-  const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
   
   return `${dateStr} ${timeStr}`;
 };
