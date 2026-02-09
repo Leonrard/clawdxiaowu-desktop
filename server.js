@@ -1582,33 +1582,35 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
             break;
         }
         
-        // 创建下一个 recurring 任务
+        // 复用原任务，更新时间和状态为 pending
         if (nextScheduledAt) {
-          await db.collection('cron_tasks').insertOne({
-            title: task.title,
-            content: task.content,
-            scheduledAt: nextScheduledAt,
-            status: 'pending',
-            recurring: task.recurring,
-            recurringInterval: task.recurringInterval,
-            createdAt: now,
-            executedAt: null
-          });
-          console.log(`📅 已创建下一个 recurring 任务: ${nextScheduledAt.toISOString()}`);
+          await db.collection('cron_tasks').updateOne(
+            { _id: task._id },
+            {
+              $set: {
+                scheduledAt: nextScheduledAt,
+                status: 'pending',
+                executedAt: null,
+                lastResult: taskResult,
+                lastExecutedAt: now
+              }
+            }
+          );
+          console.log(`📅 已更新 recurring 任务，下一次: ${nextScheduledAt.toISOString()}`);
         }
-      }
-      
-      // 更新原任务状态为已完成
-      await db.collection('cron_tasks').updateOne(
-        { _id: task._id },
-        { 
-          $set: { 
-            status: 'completed', 
-            executedAt: now,
-            result: taskResult
+      } else {
+        // 非 recurring 任务，更新为已完成
+        await db.collection('cron_tasks').updateOne(
+          { _id: task._id },
+          { 
+            $set: { 
+              status: 'completed', 
+              executedAt: now,
+              result: taskResult
+            }
           }
-        }
-      );
+        );
+      }
       
       executed.push({
         id: task._id.toString(),

@@ -10,6 +10,7 @@ function RemindersPage({ onBack, onRefresh }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('reminders'); // 'reminders' 或 'tasks'
+  const [selectedTask, setSelectedTask] = useState(null); // 查看详情
 
   useEffect(() => {
     fetchReminders();
@@ -448,28 +449,99 @@ function TasksTab({ onRefresh }) {
                   <div className="task-title">{task.title}</div>
                   <div className="task-time">
                     📅 {new Date(task.scheduledAt).toLocaleString('zh-CN')}
+                    {task.recurring && task.recurring !== 'none' && (
+                      <span className="recurring-badge">🔄 {getRecurringText(task.recurring)}</span>
+                    )}
                   </div>
                   <div className="task-content">{task.content}</div>
                 </div>
-                <div className="task-status-badge">
-                  {task.status === 'pending' && <span className="pending-badge">待执行</span>}
-                  {task.status === 'running' && <span className="running-badge">进行中</span>}
-                  {task.status === 'completed' && <span className="sent-badge">已完成</span>}
-                  {task.status === 'failed' && <span className="failed-badge">失败</span>}
+                <div className="task-actions">
+                  <button 
+                    className="action-btn view-btn"
+                    onClick={() => setSelectedTask(task)}
+                    title="查看详情"
+                  >
+                    📋
+                  </button>
+                  <button 
+                    className="delete-task-btn"
+                    onClick={() => deleteTask(task.id)}
+                  >
+                    🗑️
+                  </button>
                 </div>
-                <button 
-                  className="delete-task-btn"
-                  onClick={() => deleteTask(task.id)}
-                >
-                  🗑️
-                </button>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {/* 任务详情弹窗 */}
+      {selectedTask && (
+        <div className="modal-overlay" onClick={() => setSelectedTask(null)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>📋 任务详情</h3>
+              <button className="close-btn" onClick={() => setSelectedTask(null)}>✕</button>
+            </div>
+            <div className="modal-body">
+              <div className="detail-item">
+                <label>任务名称</label>
+                <div>{selectedTask.title}</div>
+              </div>
+              <div className="detail-item">
+                <label>任务内容</label>
+                <div>{selectedTask.content || '-'}</div>
+              </div>
+              <div className="detail-item">
+                <label>执行时间</label>
+                <div>{new Date(selectedTask.scheduledAt).toLocaleString('zh-CN')}</div>
+              </div>
+              <div className="detail-item">
+                <label>重复频率</label>
+                <div>
+                  {selectedTask.recurring && selectedTask.recurring !== 'none' 
+                    ? `🔄 ${getRecurringText(selectedTask.recurring)}`
+                    : '不重复'}
+                </div>
+              </div>
+              <div className="detail-item">
+                <label>当前状态</label>
+                <div>
+                  {selectedTask.status === 'pending' && '⏳ 待执行'}
+                  {selectedTask.status === 'running' && '🔄 执行中'}
+                  {selectedTask.status === 'completed' && '✅ 已完成'}
+                </div>
+              </div>
+              {selectedTask.lastResult && (
+                <div className="detail-item">
+                  <label>上次执行结果</label>
+                  <div className="last-result">{selectedTask.lastResult}</div>
+                </div>
+              )}
+              {selectedTask.lastExecutedAt && (
+                <div className="detail-item">
+                  <label>上次执行时间</label>
+                  <div>{new Date(selectedTask.lastExecutedAt).toLocaleString('zh-CN')}</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
+}
+
+// 格式化重复频率文本
+function getRecurringText(recurring) {
+  const map = {
+    hourly: '每小时',
+    daily: '每天',
+    weekly: '每周',
+    monthly: '每月'
+  };
+  return map[recurring] || recurring;
 }
 
 export default RemindersPage;

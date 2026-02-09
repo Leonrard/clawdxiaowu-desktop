@@ -1792,3 +1792,140 @@ body {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+/* ============ 任务详情弹窗 ============ */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.modal-content {
+  background: var(--bg-card);
+  border-radius: 16px;
+  width: 90%;
+  max-width: 400px;
+  max-height: 80vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-hover);
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.modal-body {
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.detail-item {
+  margin-bottom: 16px;
+}
+
+.detail-item label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.detail-item > div {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.last-result {
+  background: var(--bg-hover);
+  padding: 12px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* 任务列表操作按钮 */
+.task-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.view-btn {
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.view-btn:hover {
+  background: rgba(99, 102, 241, 0.1);
+}
+
+/* 重复频率标签 */
+.recurring-badge {
+  font-size: 11px;
+  color: var(--primary);
+  margin-left: 8px;
+}
+
+/* ============ 更新任务列表样式 ============ */
+.task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  position: relative;
+}
+
+.task-item.pending {
+  border-left: 3px solid #f59e0b;
+}
+
+.task-item.running {
+  border-left: 3px solid var(--primary);
+}
+
+.task-item.completed {
+  border-left: 3px solid var(--success);
+  opacity: 0.8;
+}
+
+.task-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-status-badge {
+  flex-shrink: 0;
+}
+
+.running-badge {
+  background: var(--primary);
+  color: white;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
