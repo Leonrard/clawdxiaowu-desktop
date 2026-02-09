@@ -221,6 +221,118 @@ app.get('/api/tasks/:id/messages', async (req, res) => {
   }
 });
 
+// ============ 消息提醒 API ============
+
+// 获取提醒列表
+app.get('/api/reminders', async (req, res) => {
+  try {
+    if (!db) {
+      return res.json({ success: true, reminders: [], unreadCount: 0 });
+    }
+    
+    const reminders = await db.collection('reminders')
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+    
+    const unreadCount = await db.collection('reminders').countDocuments({ read: false });
+    
+    const formattedReminders = reminders.map(r => ({
+      ...r,
+      _id: r._id.toString(),
+      time: formatTimeAgo(r.createdAt)
+    }));
+    
+    res.json({ 
+      success: true, 
+      reminders: formattedReminders,
+      unreadCount 
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 创建提醒
+app.post('/api/reminders', async (req, res) => {
+  try {
+    const { title, content, scheduledAt } = req.body;
+    
+    const reminder = {
+      title: title || '提醒',
+      content: content || '',
+      scheduledAt: scheduledAt ? new Date(scheduledAt) : new Date(),
+      createdAt: new Date(),
+      read: false
+    };
+    
+    if (db) {
+      const result = await db.collection('reminders').insertOne(reminder);
+      reminder._id = result.insertedId;
+    }
+    
+    res.json({ 
+      success: true, 
+      reminder: {
+        ...reminder,
+        _id: reminder._id?.toString() || Date.now().toString(),
+        time: '刚刚'
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 标记提醒已读
+app.put('/api/reminders/:id/read', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (db) {
+      await db.collection('reminders').updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { read: true, readAt: new Date() } }
+      );
+    }
+    
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 标记所有提醒已读
+app.put('/api/reminders/read-all', async (req, res) => {
+  try {
+    if (db) {
+      await db.collection('reminders').updateMany(
+        { read: false },
+        { $set: { read: true, readAt: new Date() } }
+      );
+    }
+    
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 删除提醒
+app.delete('/api/reminders/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (db) {
+      await db.collection('reminders').deleteOne({ _id: new ObjectId(id) });
+    }
+    
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // 发送消息 - SSE 流式版本
 app.post('/api/chat/stream', async (req, res) => {
   try {

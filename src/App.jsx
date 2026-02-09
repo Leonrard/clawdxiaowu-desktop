@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import ContentArea from './components/ContentArea';
 import SkillsManager from './components/SkillsManager';
 import FileManager from './components/FileManager';
+import Reminders from './components/Reminders';
 import Login from './components/Login';
 
 // 使用当前域名，自动适应开发/生产环境
@@ -23,6 +24,8 @@ function App() {
   const [currentView, setCurrentView] = useState('chat');
   const [editingTask, setEditingTask] = useState(null);
   const [editTitle, setEditTitle] = useState('');
+  const [showReminders, setShowReminders] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   // 处理登录
   const handleLogin = useCallback((user) => {
@@ -65,6 +68,28 @@ function App() {
 
     checkAuth();
   }, []);
+
+  // 获取未读提醒数量
+  const fetchUnreadCount = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/reminders`);
+      const data = await res.json();
+      if (data.success) {
+        setUnreadCount(data.unreadCount);
+      }
+    } catch (error) {
+      console.error('获取未读数量失败:', error);
+    }
+  };
+
+  // 定期检查未读提醒（每30秒）
+  useEffect(() => {
+    if (isLoggedIn) {
+      fetchUnreadCount();
+      const interval = setInterval(fetchUnreadCount, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [isLoggedIn]);
 
   // 获取任务列表 - 修复无限循环问题
   const fetchTasks = useCallback(async (keepCurrentTask = true) => {
@@ -267,6 +292,57 @@ function App() {
             ))}
           </div>
         </div>
+
+        {/* 消息提醒入口 */}
+        <div style={{ 
+          padding: '12px', 
+          borderTop: '1px solid var(--border)'
+        }}>
+          <button
+            onClick={() => setShowReminders(!showReminders)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '12px',
+              background: showReminders ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+              border: showReminders ? '1px solid var(--primary)' : '1px solid transparent',
+              borderRadius: '8px',
+              color: showReminders ? 'var(--primary)' : 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '14px',
+              position: 'relative'
+            }}
+          >
+            <span>🔔</span>
+            <span>消息提醒</span>
+            {unreadCount > 0 && (
+              <span style={{
+                position: 'absolute',
+                right: '12px',
+                background: 'var(--error)',
+                color: 'white',
+                borderRadius: '10px',
+                padding: '2px 6px',
+                fontSize: '11px',
+                fontWeight: 'bold',
+                minWidth: '18px',
+                textAlign: 'center'
+              }}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* 消息提醒面板 */}
+        {showReminders && (
+          <Reminders onClose={() => {
+            setShowReminders(false);
+            fetchUnreadCount();
+          }} />
+        )}
 
         {/* 技能管理入口 */}
         <div style={{ 
