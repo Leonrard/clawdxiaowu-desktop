@@ -10,6 +10,37 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
 // 获取任务ID（兼容 id 和 _id）
 const getTaskId = (task) => task?.id || task?._id;
 
+// 格式化时间戳
+const formatMessageTime = (date) => {
+  if (!date) return '';
+  
+  const now = new Date();
+  const msgTime = new Date(date);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today.getTime() - 86400000);
+  
+  const year = msgTime.getFullYear();
+  const month = msgTime.getMonth() + 1;
+  const day = msgTime.getDate();
+  const hours = msgTime.getHours();
+  const minutes = msgTime.getMinutes();
+  
+  let dateStr;
+  const msgDate = new Date(year, month - 1, day);
+  
+  if (msgDate.getTime() === today.getTime()) {
+    dateStr = '今天';
+  } else if (msgDate.getTime() === yesterday.getTime()) {
+    dateStr = '昨天';
+  } else {
+    dateStr = `${year}年${month}月${day}日`;
+  }
+  
+  const timeStr = `${hours.toString().padStart(2, '0')}.${minutes.toString().padStart(2, '0')}`;
+  
+  return `${dateStr} ${timeStr}`;
+};
+
 // 下载图片函数
 const downloadImage = (url, filename) => {
   const link = document.createElement('a');
@@ -433,8 +464,13 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
             <div className="message-avatar">
               {msg.role === 'assistant' ? '🤖' : '👤'}
             </div>
-            <div className="message-content">
-              {renderMessageContent(msg.content)}
+            <div className="message-bubble">
+              <div className="message-content">
+                {renderMessageContent(msg.content)}
+              </div>
+              <div className="message-time">
+                {formatMessageTime(msg.createdAt || msg.timestamp)}
+              </div>
             </div>
           </div>
         ))}

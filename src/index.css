@@ -348,6 +348,25 @@ body {
   background: var(--primary);
 }
 
+/* 消息气泡容器 */
+.message-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 时间戳样式 */
+.message-time {
+  font-size: 11px;
+  color: var(--text-secondary);
+  opacity: 0.6;
+  padding: 0 4px;
+}
+
+.message.user .message-time {
+  text-align: right;
+}
+
 .input-area {
   position: absolute;
   bottom: 16px;
