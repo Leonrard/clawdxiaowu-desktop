@@ -239,18 +239,6 @@ function App() {
             <div className="logo-icon">🤖</div>
             <span>AI Agent</span>
           </div>
-          <div className="header-actions">
-            <button 
-              className={`header-action-btn ${currentView === 'reminders' ? 'active' : ''}`}
-              onClick={() => handleViewChange('reminders')}
-              title="消息提醒"
-            >
-              <span>🔔</span>
-              {unreadCount > 0 && (
-                <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-              )}
-            </button>
-          </div>
           <button 
             className="new-task-btn" 
             onClick={() => {
@@ -403,6 +391,18 @@ function App() {
           <FileManager onBack={() => setCurrentView('chat')} />
         )}
       </div>
+      
+      {/* 提醒按钮 - 固定在右上角 */}
+      <button 
+        className="content-action-btn reminder-btn"
+        onClick={() => handleViewChange('reminders')}
+        title="消息提醒"
+      >
+        <span>🔔</span>
+        {unreadCount > 0 && (
+          <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+        )}
+      </button>
       
       {/* 移动端菜单按钮 */}
       <button 

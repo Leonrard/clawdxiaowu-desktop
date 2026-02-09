@@ -1422,47 +1422,52 @@ body {
 
 /* ============ 右上角操作按钮 ============ */
 
-.header-actions {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.header-action-btn {
-  position: relative;
-  background: none;
-  border: none;
+.content-action-btn {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 100;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   cursor: pointer;
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 14px;
   transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.header-action-btn:hover {
+.content-action-btn:hover {
   background: var(--bg-hover);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
-.header-action-btn.active {
-  background: rgba(99, 102, 241, 0.2);
-}
-
-.header-action-btn .unread-badge {
+.content-action-btn .unread-badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: -4px;
+  right: -4px;
   background: var(--error);
   color: white;
   font-size: 10px;
   font-weight: bold;
-  min-width: 16px;
-  height: 16px;
-  border-radius: 8px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 4px;
+  padding: 0 5px;
+  border: 2px solid var(--bg-card);
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .content-action-btn {
+    top: 12px;
+    right: 12px;
+    padding: 8px 12px;
+  }
 }
