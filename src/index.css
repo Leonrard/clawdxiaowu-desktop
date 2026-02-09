@@ -1214,129 +1214,108 @@ body {
 
 /* ============ 消息提醒面板（模态框） ============ */
 
-.reminders-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: flex-end;
-  z-index: 2000;
-}
-
-.reminders-panel {
-  width: 360px;
-  max-width: 100%;
-  background: var(--bg-card);
-  border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  animation: slideIn 0.3s ease-out;
+  height: 100%;
+  background: var(--bg-dark);
 }
 
-@keyframes slideIn {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.reminders-header {
+.reminders-page-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 16px 20px;
+  gap: 16px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-hover);
+  background: var(--bg-card);
 }
 
-.reminders-header h3 {
-  font-size: 16px;
+.reminders-page-header h1 {
+  flex: 1;
+  font-size: 18px;
   font-weight: 600;
   margin: 0;
+  text-align: center;
 }
 
-.reminders-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.mark-all-read {
-  background: none;
-  border: none;
-  color: var(--primary);
-  font-size: 13px;
-  cursor: pointer;
-  padding: 6px 12px;
-  border-radius: 6px;
-}
-
-.mark-all-read:hover {
-  background: rgba(99, 102, 241, 0.1);
-}
-
-.close-btn {
+.back-btn {
   background: none;
   border: none;
   color: var(--text-secondary);
-  font-size: 20px;
+  font-size: 14px;
   cursor: pointer;
-  padding: 6px 12px;
+  padding: 8px 12px;
   border-radius: 6px;
 }
 
-.close-btn:hover {
+.back-btn:hover {
   background: var(--bg-hover);
 }
 
-.reminders-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
+.mark-all-read-btn {
+  background: var(--primary);
+  color: white;
+  border: none;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 8px 16px;
+  border-radius: 6px;
 }
 
-.reminders-content .loading,
-.reminders-content .empty {
+.mark-all-read-btn:hover {
+  opacity: 0.9;
+}
+
+.reminders-page-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.reminders-page-content .loading,
+.reminders-page-content .empty {
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  height: 200px;
+  height: 100%;
   color: var(--text-secondary);
+  min-height: 300px;
 }
 
-.reminders-content .empty-icon {
-  font-size: 48px;
-  margin-bottom: 12px;
+.reminders-page-content .empty-icon {
+  font-size: 64px;
+  margin-bottom: 16px;
   opacity: 0.5;
 }
 
-.reminders-content .empty-text {
-  font-size: 14px;
+.reminders-page-content .empty-text {
+  font-size: 16px;
+}
+
+.reminders-list {
+  max-width: 600px;
+  margin: 0 auto;
 }
 
 .reminder-item {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 10px;
-  margin-bottom: 10px;
-  background: var(--bg-dark);
+  gap: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   transition: all 0.2s;
 }
 
 .reminder-item.unread {
-  background: rgba(99, 102, 241, 0.1);
-  border-left: 3px solid var(--primary);
+  border-left: 4px solid var(--primary);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
 }
 
 .reminder-item.read {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .reminder-content {
@@ -1345,19 +1324,19 @@ body {
 }
 
 .reminder-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .unread-badge {
   background: var(--error);
   color: white;
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 8px;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
   font-weight: bold;
 }
 
@@ -1368,59 +1347,122 @@ body {
 }
 
 .reminder-message {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
   margin-top: 10px;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .reminder-actions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-.read-btn,
-.delete-btn {
+.action-btn {
   background: none;
-  border: none;
+  border: 1px solid var(--border);
   cursor: pointer;
-  font-size: 16px;
-  padding: 6px;
+  font-size: 12px;
+  padding: 6px 12px;
   border-radius: 6px;
-  opacity: 0.6;
+  white-space: nowrap;
   transition: all 0.2s;
 }
 
+.read-btn {
+  color: var(--success);
+  border-color: var(--success);
+}
+
 .read-btn:hover {
-  opacity: 1;
   background: var(--success);
+  color: white;
+}
+
+.delete-btn {
+  color: var(--text-secondary);
 }
 
 .delete-btn:hover {
-  opacity: 1;
-  background: rgba(239, 68, 68, 0.2);
+  background: rgba(239, 68, 68, 0.1);
+  border-color: var(--error);
+  color: var(--error);
 }
 
 /* 移动端适配 */
 @media (max-width: 768px) {
-  .reminders-overlay {
-    align-items: flex-end;
+  .reminders-page-header {
+    padding: 12px 16px;
   }
   
-  .reminders-panel {
+  .reminders-page-header h1 {
+    font-size: 16px;
+  }
+  
+  .reminders-page-content {
+    padding: 16px;
+  }
+  
+  .reminder-item {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .reminder-actions {
+    flex-direction: row;
     width: 100%;
-    max-height: 70vh;
-    border-radius: 20px 20px 0 0;
-    animation: slideUp 0.3s ease-out;
   }
   
-  @keyframes slideUp {
-    from {
-      transform: translateY(100%);
-    }
-    to {
-      transform: translateY(0);
-    }
+  .action-btn {
+    flex: 1;
+    text-align: center;
   }
+}
+
+/* ============ 右上角操作按钮 ============ */
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.header-action-btn {
+  position: relative;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.header-action-btn:hover {
+  background: var(--bg-hover);
+}
+
+.header-action-btn.active {
+  background: rgba(99, 102, 241, 0.2);
+}
+
+.header-action-btn .unread-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: var(--error);
+  color: white;
+  font-size: 10px;
+  font-weight: bold;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
 }

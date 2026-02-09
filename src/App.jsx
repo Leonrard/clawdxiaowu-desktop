@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import ContentArea from './components/ContentArea';
 import SkillsManager from './components/SkillsManager';
 import FileManager from './components/FileManager';
-import Reminders from './components/Reminders';
+import RemindersPage from './components/RemindersPage';
 import Login from './components/Login';
 
 // 使用当前域名，自动适应开发/生产环境
@@ -239,6 +239,18 @@ function App() {
             <div className="logo-icon">🤖</div>
             <span>AI Agent</span>
           </div>
+          <div className="header-actions">
+            <button 
+              className={`header-action-btn ${currentView === 'reminders' ? 'active' : ''}`}
+              onClick={() => handleViewChange('reminders')}
+              title="消息提醒"
+            >
+              <span>🔔</span>
+              {unreadCount > 0 && (
+                <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+              )}
+            </button>
+          </div>
           <button 
             className="new-task-btn" 
             onClick={() => {
@@ -293,55 +305,6 @@ function App() {
           </div>
         </div>
 
-        {/* 消息提醒入口 */}
-        <div style={{ 
-          padding: '12px', 
-          borderTop: '1px solid var(--border)',
-          position: 'relative',
-          overflow: 'visible',
-          zIndex: 1001
-        }}>
-          <button
-            onClick={() => setShowReminders(!showReminders)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              width: '100%',
-              padding: '12px',
-              background: showReminders ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
-              border: showReminders ? '1px solid var(--primary)' : '1px solid transparent',
-              borderRadius: '8px',
-              color: showReminders ? 'var(--primary)' : 'var(--text-primary)',
-              cursor: 'pointer',
-              fontSize: '14px',
-              position: 'relative'
-            }}
-          >
-            <span>🔔</span>
-            <span>消息提醒</span>
-            {unreadCount > 0 && (
-              <span style={{
-                position: 'absolute',
-                right: '12px',
-                background: 'var(--error)',
-                color: 'white',
-                borderRadius: '10px',
-                padding: '2px 6px',
-                fontSize: '11px',
-                fontWeight: 'bold',
-                minWidth: '18px',
-                textAlign: 'center'
-              }}>
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* 消息提醒面板 */}
-        {showReminders && (
-          <Reminders onClose={() => {
             setShowReminders(false);
             fetchUnreadCount();
           }} />
@@ -434,6 +397,8 @@ function App() {
           />
         ) : currentView === 'skills' ? (
           <SkillsManager />
+        ) : currentView === 'reminders' ? (
+          <RemindersPage onBack={() => setCurrentView('chat')} onRefresh={fetchUnreadCount} />
         ) : (
           <FileManager onBack={() => setCurrentView('chat')} />
         )}

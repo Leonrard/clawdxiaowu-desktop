@@ -4,7 +4,7 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
   ? 'http://localhost:5000/api'
   : `${window.location.protocol}//${window.location.hostname}:5000/api`;
 
-function RemindersPanel({ onClose }) {
+function RemindersPage({ onBack, onRefresh }) {
   const [reminders, setReminders] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -20,6 +20,7 @@ function RemindersPanel({ onClose }) {
       if (data.success) {
         setReminders(data.reminders);
         setUnreadCount(data.unreadCount);
+        onRefresh?.();
       }
     } catch (error) {
       console.error('获取提醒失败:', error);
@@ -64,30 +65,30 @@ function RemindersPanel({ onClose }) {
   };
 
   return (
-    <div className="reminders-overlay" onClick={onClose}>
-      <div className="reminders-panel" onClick={e => e.stopPropagation()}>
-        <div className="reminders-header">
-          <h3>🔔 消息提醒</h3>
-          <div className="reminders-actions">
-            {unreadCount > 0 && (
-              <button className="mark-all-read" onClick={markAllRead}>
-                全部已读
-              </button>
-            )}
-            <button className="close-btn" onClick={onClose}>✕</button>
+    <div className="reminders-page">
+      <div className="reminders-page-header">
+        <button className="back-btn" onClick={onBack}>
+          ← 返回
+        </button>
+        <h1>🔔 消息提醒</h1>
+        {unreadCount > 0 && (
+          <button className="mark-all-read-btn" onClick={markAllRead}>
+            全部已读
+          </button>
+        )}
+      </div>
+
+      <div className="reminders-page-content">
+        {loading ? (
+          <div className="loading">加载中...</div>
+        ) : reminders.length === 0 ? (
+          <div className="empty">
+            <div className="empty-icon">🔔</div>
+            <div className="empty-text">当前无消息提醒</div>
           </div>
-        </div>
-        
-        <div className="reminders-content">
-          {loading ? (
-            <div className="loading">加载中...</div>
-          ) : reminders.length === 0 ? (
-            <div className="empty">
-              <div className="empty-icon">🔔</div>
-              <div className="empty-text">当前无消息提醒</div>
-            </div>
-          ) : (
-            reminders.map(reminder => (
+        ) : (
+          <div className="reminders-list">
+            {reminders.map(reminder => (
               <div 
                 key={reminder._id} 
                 className={`reminder-item ${reminder.read ? 'read' : 'unread'}`}
@@ -105,28 +106,28 @@ function RemindersPanel({ onClose }) {
                 <div className="reminder-actions">
                   {!reminder.read && (
                     <button 
-                      className="read-btn"
+                      className="action-btn read-btn"
                       onClick={() => markAsRead(reminder._id)}
                       title="标记已读"
                     >
-                      ✓
+                      ✓ 已读
                     </button>
                   )}
                   <button 
-                    className="delete-btn"
+                    className="action-btn delete-btn"
                     onClick={() => deleteReminder(reminder._id)}
                     title="删除"
                   >
-                    🗑️
+                    删除
                   </button>
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export default RemindersPanel;
+export default RemindersPage;
