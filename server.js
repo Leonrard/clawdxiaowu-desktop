@@ -1568,6 +1568,20 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
       
       await db.collection('reminders').insertOne(reminder);
       
+      // 将任务执行结果推送到消息面板（作为 AI 回复）
+      try {
+        await db.collection('messages').insertOne({
+          role: 'assistant',
+          content: `📅 ${task.title}\n\n${taskResult}`,
+          createdAt: now,
+          taskId: task._id?.toString() || task.id,
+          type: 'scheduled_task'
+        });
+        console.log(`📨 定时任务结果已推送到消息面板`);
+      } catch (msgError) {
+        console.error('推送消息失败:', msgError.message);
+      }
+      
       // 计算下一次执行时间（如果是 recurring 任务）
       let nextScheduledAt = null;
       if (task.recurring && task.recurring !== 'none') {
