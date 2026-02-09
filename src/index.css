@@ -1758,3 +1758,37 @@ body {
   cursor: not-allowed;
   transform: none;
 }
+
+/* ============ 修复滚动问题 ============ */
+.reminders-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.reminders-page-header {
+  flex-shrink: 0;
+}
+
+.reminders-page-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 任务列表滚动 */
+.tasks-list {
+  max-width: 600px;
+  margin: 0 auto;
+  padding-bottom: 20px;
+}
+
+/* Tab 栏滚动 */
+.tab-bar {
+  flex-shrink: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
