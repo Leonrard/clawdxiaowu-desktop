@@ -359,71 +359,6 @@ app.post('/api/reminders/send-due', async (req, res) => {
   }
 });
 
-// 获取待执行的任务并执行
-app.get('/api/reminders/pending-tasks', async (req, res) => {
-  try {
-    if (!db) {
-      return res.json({ success: true, executed: [] });
-    }
-    
-    const now = new Date();
-    
-    // 查找已到时的任务
-    const tasks = await db.collection('reminders')
-      .find({ 
-        scheduledAt: { $lte: now },
-        executed: false,
-        taskResult: { $exists: false }
-      })
-      .toArray();
-    
-    const executed = [];
-    for (const task of tasks) {
-      // 模拟任务执行（实际可调用 AI 或其他服务）
-      // 根据任务类型生成结果
-      let taskResult = '';
-
-      if (task.title.includes('天气')) {
-        taskResult = `🌤️ ${task.content || '天气查询'}\n\n⚠️ 自动天气查询暂时不可用\n📍 请直接发送消息"上海天气"获取实时天气`;
-      } else if (task.title.includes('喝水') || task.title.includes('提醒')) {
-        taskResult = `⏰ ${task.title}\n\n${task.content || '提醒时间已到！'}\n        \n💧 记得喝水，保持身体健康！`;
-      } else if (task.title.includes('AI') || task.title.includes('新闻') || task.title.includes('大事')) {
-        taskResult = `📰 ${task.title}\n\n⚠️ 自动新闻查询暂时不可用\n📍 请直接发送消息获取AI最新动态`;
-      } else {
-        taskResult = `✅ ${task.title}\n\n${task.content || '任务已执行完成'}\n        \n执行时间: ${now.toLocaleString('zh-CN')}`;
-      }
-      
-      // 更新任务结果
-      await db.collection('reminders').updateOne(
-        { _id: task._id },
-        { 
-          $set: { 
-            executed: true, 
-            executedAt: now,
-            taskResult: taskResult,
-            notified: true,
-            notifiedAt: now
-          }
-        }
-      );
-      
-      executed.push({
-        id: task._id.toString(),
-        title: task.title,
-        result: taskResult
-      });
-    }
-    
-    res.json({ 
-      success: true, 
-      executed,
-      message: `已执行 ${executed.length} 个任务`
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
 // 标记提醒已读
 app.put('/api/reminders/:id/read', async (req, res) => {
   try {
@@ -1423,13 +1358,15 @@ app.get('/api/cron-tasks', async (req, res) => {
 // 创建定时任务
 app.post('/api/cron-tasks', async (req, res) => {
   try {
-    const { title, content, scheduledAt } = req.body;
+    const { title, content, scheduledAt, recurring, recurringInterval } = req.body;
     
     const task = {
       title: title || '定时任务',
       content: content || '',
       scheduledAt: scheduledAt ? new Date(scheduledAt) : new Date(),
       status: 'pending',
+      recurring: recurring || null,  // 'none', 'hourly', 'daily', 'weekly', 'monthly'
+      recurringInterval: recurringInterval || null,  // 间隔值，如 5分钟时为 5
       createdAt: new Date(),
       executedAt: null
     };
@@ -1441,8 +1378,6 @@ app.post('/api/cron-tasks', async (req, res) => {
       task._id = result.insertedId;
       taskId = result.insertedId.toString();
     }
-    
-    // 定时任务已保存到数据库，由 cron 脚本每分钟检查执行
     
     res.json({ 
       success: true, 
@@ -1535,32 +1470,79 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
     
     const executed = [];
     for (const task of tasks) {
-      // 生成任务结果
+      // 构造用户消息
+      const userMessage = `${task.title}${task.content ? ': ' + task.content : ''}`;
       
-      // 根据任务类型生成结果
+      // 根据任务类型决定如何获取结果
+      let taskResult = '';
       
-      if (task.title.includes('天气')) {
-        taskResult = `🌤️ ${task.content || '天气查询'}
-
-⚠️ 自动天气查询暂时不可用
-📍 请直接发送消息"上海天气"获取实时天气`;
-      } else if (task.title.includes('喝水') || task.title.includes('提醒')) {
-        taskResult = `⏰ ${task.title}
-
-${task.content || '提醒时间已到！'}
+      // 对于搜索类任务，直接调用 Tavily API
+      if (task.title.includes('AI') || task.title.includes('大事') || 
+          task.title.includes('新闻') || task.title.includes('天气')) {
         
-💧 记得喝水，保持身体健康！`;
-      } else if (task.title.includes('AI') || task.title.includes('新闻') || task.title.includes('大事')) {
-        taskResult = `📰 ${task.title}
-
-⚠️ 自动新闻查询暂时不可用
-📍 请直接发送消息获取AI最新动态`;
+        // 调用 Tavily 搜索
+        try {
+          const searchQuery = task.content || task.title;
+          const searchRes = await fetch('https://api.tavily.com/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              api_key: process.env.TAVILY_API_KEY || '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',
+              query: searchQuery,
+              max_results: 5,
+              include_answer: true
+            }),
+            signal: AbortSignal.timeout(15000) // 15秒超时
+          });
+          
+          if (searchRes.ok) {
+            const searchData = await searchRes.json();
+            
+            // 格式化搜索结果
+            let formattedResults = '';
+            
+            if (searchData.answer) {
+              formattedResults = `🤖 ${searchData.answer}\n\n`;
+            }
+            
+            formattedResults += '📰 相关资料:\n';
+            for (const r of (searchData.results || []).slice(0, 5)) {
+              formattedResults += `- [${r.title}](${r.url})\n`;
+            }
+            
+            taskResult = formattedResults;
+          } else {
+            throw new Error('搜索 API 返回错误');
+          }
+        } catch (e) {
+          console.error('Tavily 搜索失败:', e.message);
+          taskResult = `⚠️ 搜索暂时不可用，请稍后重试\n\n执行时间: ${now.toLocaleString('zh-CN')}`;
+        }
       } else {
-        taskResult = `✅ ${task.title}
-
-${task.content || '任务已执行完成'}
-        
-执行时间: ${now.toLocaleString('zh-CN')}`;
+        // 非搜索任务，调用 AI Agent
+        try {
+          const chatRes = await fetch(`http://localhost:${PORT}/api/chat`, {
+            signal: AbortSignal.timeout(10000),
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              message: userMessage,
+              history: [],
+              files: [],
+              imageUrls: []
+            })
+          });
+          
+          if (chatRes.ok) {
+            const chatData = await chatRes.json();
+            taskResult = chatData.reply || chatData.message || `✅ ${task.title}\n\n${task.content || '任务已完成'}\n\n执行时间: ${now.toLocaleString('zh-CN')}`;
+          } else {
+            throw new Error('AI 调用失败');
+          }
+        } catch (e) {
+          console.error('AI 调用失败:', e.message);
+          taskResult = `✅ ${task.title}\n\n${task.content || '任务已完成'}\n\n执行时间: ${now.toLocaleString('zh-CN')}`;
+        }
       }
       
       // 在 reminders 中创建提醒消息
@@ -1579,7 +1561,44 @@ ${task.content || '任务已执行完成'}
       
       await db.collection('reminders').insertOne(reminder);
       
-      // 更新任务状态为已完成
+      // 计算下一次执行时间（如果是 recurring 任务）
+      let nextScheduledAt = null;
+      if (task.recurring && task.recurring !== 'none') {
+        const lastScheduled = new Date(task.scheduledAt);
+        
+        switch (task.recurring) {
+          case 'hourly':
+            nextScheduledAt = new Date(lastScheduled.getTime() + (task.recurringInterval || 60) * 60000);
+            break;
+          case 'daily':
+            nextScheduledAt = new Date(lastScheduled.getTime() + 24 * 60 * 60000);
+            break;
+          case 'weekly':
+            nextScheduledAt = new Date(lastScheduled.getTime() + 7 * 24 * 60 * 60000);
+            break;
+          case 'monthly':
+            nextScheduledAt = new Date(lastScheduled);
+            nextScheduledAt.setMonth(nextScheduledAt.getMonth() + 1);
+            break;
+        }
+        
+        // 创建下一个 recurring 任务
+        if (nextScheduledAt) {
+          await db.collection('cron_tasks').insertOne({
+            title: task.title,
+            content: task.content,
+            scheduledAt: nextScheduledAt,
+            status: 'pending',
+            recurring: task.recurring,
+            recurringInterval: task.recurringInterval,
+            createdAt: now,
+            executedAt: null
+          });
+          console.log(`📅 已创建下一个 recurring 任务: ${nextScheduledAt.toISOString()}`);
+        }
+      }
+      
+      // 更新原任务状态为已完成
       await db.collection('cron_tasks').updateOne(
         { _id: task._id },
         { 
@@ -1594,7 +1613,8 @@ ${task.content || '任务已执行完成'}
       executed.push({
         id: task._id.toString(),
         title: task.title,
-        result: taskResult
+        result: taskResult,
+        nextScheduledAt: nextScheduledAt ? nextScheduledAt.toISOString() : null
       });
     }
     

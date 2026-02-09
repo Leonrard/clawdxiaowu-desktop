@@ -292,6 +292,33 @@ function App() {
           </div>
         </div>
 
+        {/* 定时任务入口 */}
+        <div style={{ 
+          padding: '12px', 
+          borderTop: '1px solid var(--border)',
+          borderBottom: '1px solid var(--border)'
+        }}>
+          <button
+            onClick={() => handleViewChange('reminders')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '12px',
+              background: currentView === 'reminders' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+              border: currentView === 'reminders' ? '1px solid var(--primary)' : '1px solid transparent',
+              borderRadius: '8px',
+              color: currentView === 'reminders' ? 'var(--primary)' : 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '14px'
+            }}
+          >
+            <span>📅</span>
+            <span>定时任务</span>
+          </button>
+        </div>
+
         {/* 技能管理入口 */}
         <div style={{ 
           padding: '12px', 

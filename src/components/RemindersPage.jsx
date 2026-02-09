@@ -269,7 +269,9 @@ function TasksTab({ onRefresh }) {
   const [newTask, setNewTask] = useState({
     title: '',
     content: '',
-    scheduledAt: ''
+    scheduledAt: '',
+    recurring: 'none',  // none, hourly, daily, weekly, monthly
+    recurringInterval: 5  // 分钟数（仅 hourly 有效）
   });
 
   useEffect(() => {
@@ -305,7 +307,7 @@ function TasksTab({ onRefresh }) {
       const data = await res.json();
       if (data.success) {
         setShowCreate(false);
-        setNewTask({ title: '', content: '', scheduledAt: '' });
+        setNewTask({ title: '', content: '', scheduledAt: '', recurring: 'none', recurringInterval: 5 });
         fetchTasks();
         onRefresh?.();
       }
@@ -363,8 +365,65 @@ function TasksTab({ onRefresh }) {
               onChange={e => setNewTask({...newTask, scheduledAt: e.target.value})}
             />
           </div>
+          
+          {/* 固定频率选择 */}
+          <div className="form-group">
+            <label>固定频率（可选）</label>
+            <select 
+              value={newTask.recurring}
+              onChange={e => setNewTask({...newTask, recurring: e.target.value})}
+              style={{
+                width: '100%',
+                padding: '10px',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                background: 'var(--bg-dark)',
+                color: 'var(--text-primary)',
+                fontSize: '14px'
+              }}
+            >
+              <option value="none">不重复</option>
+              <option value="hourly">每5分钟</option>
+              <option value="hourly">每10分钟</option>
+              <option value="hourly">每30分钟</option>
+              <option value="hourly">每1小时</option>
+              <option value="daily">每天</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+            </select>
+          </div>
+          
+          {/* 仅当选择"每5分钟"时显示间隔选择 */}
+          {newTask.recurring === 'hourly' && (
+            <div className="form-group">
+              <label>重复间隔（分钟）</label>
+              <select 
+                value={newTask.recurringInterval}
+                onChange={e => setNewTask({...newTask, recurringInterval: parseInt(e.target.value)})}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  border: '1px solid var(--border)',
+                  borderRadius: '8px',
+                  background: 'var(--bg-dark)',
+                  color: 'var(--text-primary)',
+                  fontSize: '14px'
+                }}
+              >
+                <option value={5}>每5分钟</option>
+                <option value={10}>每10分钟</option>
+                <option value={15}>每15分钟</option>
+                <option value={30}>每30分钟</option>
+                <option value={60}>每1小时</option>
+              </select>
+            </div>
+          )}
+          
           <div className="form-actions">
-            <button className="cancel-btn" onClick={() => setShowCreate(false)}>取消</button>
+            <button className="cancel-btn" onClick={() => {
+              setShowCreate(false);
+              setNewTask({ title: '', content: '', scheduledAt: '', recurring: 'none', recurringInterval: 5 });
+            }}>取消</button>
             <button className="submit-btn" onClick={createTask}>创建</button>
           </div>
         </div>
