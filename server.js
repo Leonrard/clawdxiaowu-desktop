@@ -1623,3 +1623,22 @@ async function startServer() {
 
 startServer();
 
+
+// 更新提醒结果（供前端调用）
+app.put('/api/reminders/:id/update-result', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { taskResult } = req.body;
+    
+    if (db) {
+      await db.collection('reminders').updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { taskResult: taskResult, updatedAt: new Date() } }
+      );
+    }
+    
+    res.json({ success: true, message: '已更新' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});

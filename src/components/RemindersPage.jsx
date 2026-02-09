@@ -31,6 +31,47 @@ function RemindersPage({ onBack, onRefresh }) {
     }
   };
 
+  // 查询天气并更新提醒
+  const queryWeather = async (id) => {
+    try {
+      // 调用前端天气 API
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=31.2304&longitude=121.4737&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Asia%2FShanghai`);
+      const data = await response.json();
+      
+      const temp = data.current?.temperature_2m || 'N/A';
+      const humidity = data.current?.relative_humidity_2m || 'N/A';
+      const weatherCode = data.current?.weather_code || 0;
+      
+      const weatherMap = {
+        0: '晴朗', 1: ' mainly晴朗', 2: '多云', 3: '阴天',
+        45: '雾', 48: '雾凇', 51: '小毛毛雨', 61: '小雨',
+        71: '小雪', 80: '阵雨', 95: '雷暴'
+      };
+      
+      const weatherDesc = weatherMap[weatherCode] || '未知';
+      
+      const weatherResult = `🌤️ 上海天气（实时）
+
+**温度**: ${temp}°C
+**湿度**: ${humidity}%
+**天气**: ${weatherDesc}
+
+数据来源: Open-Meteo`;
+      
+      // 更新提醒内容
+      await fetch(`${API_BASE}/reminders/${id}/update-result`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ taskResult: weatherResult })
+      });
+      
+      // 重新获取提醒列表
+      fetchReminders();
+    } catch (error) {
+      console.error('查询天气失败:', error);
+    }
+  };
+
   const markAsRead = async (id) => {
     try {
       await fetch(`${API_BASE}/reminders/${id}/read`, { method: 'PUT' });
@@ -100,6 +141,7 @@ function RemindersPage({ onBack, onRefresh }) {
           onMarkAllRead={markAllRead}
           onDelete={deleteReminder}
           onRefresh={fetchReminders}
+          onQueryWeather={queryWeather}
         />
       ) : (
         <TasksTab onRefresh={fetchReminders} />
@@ -109,7 +151,15 @@ function RemindersPage({ onBack, onRefresh }) {
 }
 
 // 消息提醒 Tab
-function RemindersTab({ reminders, loading, unreadCount, onMarkAsRead, onMarkAllRead, onDelete, onRefresh }) {
+function RemindersTab({ reminders, loading, unreadCount, onMarkAsRead, onMarkAllRead, onDelete, onRefresh, onQueryWeather }) {
+  const [queryingIds, setQueryingIds] = useState([]);
+  
+  const handleQueryWeather = async (id) => {
+    setQueryingIds(prev => [...prev, id]);
+    await onQueryWeather(id);
+    setQueryingIds(prev => prev.filter(pid => pid !== id));
+  };
+  
   return (
     <>
       <div className="reminders-page-header" style={{ padding: '12px 24px' }}>
@@ -167,7 +217,20 @@ function RemindersTab({ reminders, loading, unreadCount, onMarkAsRead, onMarkAll
                   {reminder.taskResult ? (
                     <div className="reminder-result">
                       <div className="result-label">执行结果：</div>
-                      <div className="result-content">{reminder.taskResult}</div>
+                      <div className="result-content">
+                        {reminder.taskResult}
+                        {/* 如果是天气任务且查询失败，显示"点击查询"按钮 */}
+                        {(reminder.title.includes('天气') || reminder.content?.includes('天气')) && 
+                         reminder.taskResult.includes('暂时不可用') && (
+                          <button 
+                            className="query-weather-btn"
+                            onClick={() => handleQueryWeather(reminder._id)}
+                            disabled={queryingIds.includes(reminder._id)}
+                          >
+                            {queryingIds.includes(reminder._id) ? '查询中...' : '🌤️ 点击查询天气'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : reminder.content ? (
                     <div className="reminder-message">{reminder.content}</div>

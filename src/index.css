@@ -1733,3 +1733,28 @@ body {
   cursor: pointer;
   font-size: 13px;
 }
+
+/* 点击查询天气按钮 */
+.query-weather-btn {
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  width: 100%;
+  transition: all 0.2s;
+}
+
+.query-weather-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.query-weather-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
