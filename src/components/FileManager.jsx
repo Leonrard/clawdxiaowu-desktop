@@ -120,9 +120,16 @@ function FileManager({ onBack }) {
   }
 
   return (
-    <div className="file-manager">
+    <div className="file-manager" style={{
+      height: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden'
+    }}>
       {/* 头部导航 */}
-      <div className="file-header">
+      <div className="file-header" style={{
+        flexShrink: 0
+      }}>
         <button className="back-btn" onClick={onBack}>
           ← 返回
         </button>
@@ -240,11 +247,12 @@ function FileManager({ onBack }) {
         .upload-zone {
           border: 2px dashed var(--border);
           border-radius: 12px;
-          padding: 40px;
+          padding: 20px;
           text-align: center;
           transition: all 0.2s;
           background: var(--bg-hover);
-          margin-bottom: 20px;
+          margin-bottom: 16px;
+          flex-shrink: 0;
         }
         .upload-zone.drag-over {
           border-color: var(--primary);
@@ -293,11 +301,37 @@ function FileManager({ onBack }) {
           background: var(--bg-card);
           border-radius: 12px;
           overflow: hidden;
+          max-height: calc(100vh - 300px);
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
         }
         .empty-state {
-          padding: 60px 20px;
+          padding: 40px 20px;
           text-align: center;
           color: var(--text-muted);
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 480px) {
+          .file-manager {
+            padding: 12px;
+          }
+          .file-header {
+            padding: 12px;
+            margin: -12px -12px 12px -12px;
+          }
+          .upload-zone {
+            padding: 16px;
+          }
+          .file-list {
+            max-height: calc(100vh - 200px);
+          }
+          .file-item {
+            padding: 12px;
+          }
+          .file-name {
+            max-width: 180px;
+          }
         }
         .empty-icon {
           font-size: 48px;
@@ -311,6 +345,7 @@ function FileManager({ onBack }) {
           padding: 16px 20px;
           border-bottom: 1px solid var(--border);
           transition: background 0.15s;
+          flex-shrink: 0;
         }
         .file-item:last-child {
           border-bottom: none;

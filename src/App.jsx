@@ -345,7 +345,14 @@ function App() {
       {/* 主内容区 */}
       <div className="main-content">
         {currentView === 'chat' ? (
-          <ContentArea task={currentTask} onTaskStatusChange={fetchTasks} />
+          <ContentArea 
+            task={currentTask} 
+            onTaskStatusChange={fetchTasks}
+            onTaskCreated={(newTask) => {
+              setTasks([newTask, ...tasks]);
+              setCurrentTask(newTask);
+            }}
+          />
         ) : currentView === 'skills' ? (
           <SkillsManager />
         ) : (

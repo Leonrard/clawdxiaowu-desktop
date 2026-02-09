@@ -108,7 +108,7 @@ const renderMessageContent = (content) => {
   );
 };
 
-function ContentArea({ task, onTaskStatusChange }) {
+function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   // 初始状态根据是否有任务来决定
   const initialMessages = task ? [] : [{
     id: 1,
@@ -254,6 +254,34 @@ function ContentArea({ task, onTaskStatusChange }) {
   const handleSend = async () => {
     if (!input.trim() && attachments.length === 0) return;
 
+    // 如果没有任务，自动创建新任务
+    let currentTaskId = getTaskId(task);
+    if (!currentTaskId) {
+      try {
+        const createRes = await fetch(`${API_BASE}/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: input.slice(0, 30) + (input.length > 30 ? '...' : '') || '新对话' })
+        });
+        const createData = await createRes.json();
+        if (createData.success) {
+          currentTaskId = createData.task.id || createData.task._id;
+          const newTask = {
+            ...createData.task,
+            id: currentTaskId,
+            group: 'in_progress',
+            status: 'pending'
+          };
+          // 通知父组件新任务已创建
+          if (onTaskCreated) {
+            onTaskCreated(newTask);
+          }
+        }
+      } catch (error) {
+        console.error('创建任务失败:', error);
+      }
+    }
+
     // 构建消息内容（包含附件链接）
     let userText = input;
     
@@ -296,7 +324,7 @@ function ContentArea({ task, onTaskStatusChange }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: userText,
-          taskId: getTaskId(task),
+          taskId: currentTaskId,
           files: otherAttachments.map(a => ({ name: a.name, path: a.url })),
           imageUrls: imageUrls,
           history: messages
