@@ -253,17 +253,18 @@ app.get('/api/reminders', async (req, res) => {
   }
 });
 
-// 创建提醒
+// 创建提醒（仅保存，不发送通知）
 app.post('/api/reminders', async (req, res) => {
   try {
-    const { title, content, scheduledAt } = req.body;
+    const { title, content, scheduledAt, notifyViaFeishu } = req.body;
     
     const reminder = {
       title: title || '提醒',
       content: content || '',
       scheduledAt: scheduledAt ? new Date(scheduledAt) : new Date(),
       createdAt: new Date(),
-      read: false
+      read: false,
+      notified: false  // 是否已发送通知
     };
     
     if (db) {
@@ -277,7 +278,81 @@ app.post('/api/reminders', async (req, res) => {
         ...reminder,
         _id: reminder._id?.toString() || Date.now().toString(),
         time: '刚刚'
-      }
+      },
+      message: '提醒已创建，将于指定时间发送通知'
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 发送提醒通知（供定时任务调用）
+app.post('/api/reminders/:id/notify', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    let reminder;
+    if (db) {
+      reminder = await db.collection('reminders').findOne({ _id: new ObjectId(id) });
+    }
+    
+    if (!reminder) {
+      return res.status(404).json({ success: false, error: '提醒不存在' });
+    }
+    
+    // 更新为已发送通知
+    if (db) {
+      await db.collection('reminders').updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { notified: true, notifiedAt: new Date() } }
+      );
+    }
+    
+    res.json({ 
+      success: true, 
+      reminder,
+      message: '提醒通知已发送'
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 批量发送到时间提醒
+app.post('/api/reminders/send-due', async (req, res) => {
+  try {
+    const now = new Date();
+    
+    if (!db) {
+      return res.json({ success: true, sent: [], message: '无数据库连接' });
+    }
+    
+    // 查找已到时但未发送的提醒
+    const dueReminders = await db.collection('reminders')
+      .find({ 
+        scheduledAt: { $lte: now },
+        notified: false
+      })
+      .toArray();
+    
+    const sent = [];
+    for (const reminder of dueReminders) {
+      // 更新为已发送
+      await db.collection('reminders').updateOne(
+        { _id: reminder._id },
+        { $set: { notified: true, notifiedAt: now } }
+      );
+      sent.push({
+        id: reminder._id.toString(),
+        title: reminder.title,
+        content: reminder.content
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      sent,
+      message: `已发送 ${sent.length} 个提醒`
     });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });

@@ -96,9 +96,22 @@ function RemindersPage({ onBack, onRefresh }) {
                 <div className="reminder-content">
                   <div className="reminder-title">
                     {reminder.title}
+                    {!reminder.read && reminder.notified && (
+                      <span className="sent-badge">已通知</span>
+                    )}
+                    {!reminder.read && !reminder.notified && (
+                      <span className="pending-badge">待发送</span>
+                    )}
                     {!reminder.read && <span className="unread-badge">新</span>}
                   </div>
-                  <div className="reminder-time">{reminder.time}</div>
+                  <div className="reminder-time">
+                    {reminder.time}
+                    {!reminder.notified && reminder.scheduledAt && (
+                      <span className="schedule-time">
+                        （预定：{new Date(reminder.scheduledAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}）
+                      </span>
+                    )}
+                  </div>
                   {reminder.content && (
                     <div className="reminder-message">{reminder.content}</div>
                   )}
