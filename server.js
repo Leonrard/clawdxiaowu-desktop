@@ -359,6 +359,103 @@ app.post('/api/reminders/send-due', async (req, res) => {
   }
 });
 
+// 获取待执行的任务并执行
+app.get('/api/reminders/pending-tasks', async (req, res) => {
+  try {
+    if (!db) {
+      return res.json({ success: true, executed: [] });
+    }
+    
+    const now = new Date();
+    
+    // 查找已到时的任务
+    const tasks = await db.collection('reminders')
+      .find({ 
+        scheduledAt: { $lte: now },
+        executed: false,
+        taskResult: { $exists: false }
+      })
+      .toArray();
+    
+    const executed = [];
+    for (const task of tasks) {
+      // 模拟任务执行（实际可调用 AI 或其他服务）
+      const result = await executeReminderTask(task);
+      
+      // 更新任务结果
+      await db.collection('reminders').updateOne(
+        { _id: task._id },
+        { 
+          $set: { 
+            executed: true, 
+            executedAt: now,
+            taskResult: result,
+            notified: true,
+            notifiedAt: now
+          }
+        }
+      );
+      
+      executed.push({
+        id: task._id.toString(),
+        title: task.title,
+        result: result
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      executed,
+      message: `已执行 ${executed.length} 个任务`
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 执行提醒任务的辅助函数
+async function executeReminderTask(task) {
+  // 根据任务类型执行不同的逻辑
+  const title = task.title || '';
+  const content = task.content || '';
+  
+  // 天气查询
+  if (title.includes('天气')) {
+    return await getWeatherInfo();
+  }
+  
+  // AI大事汇报
+  if (title.includes('AI') || title.includes('大事') || title.includes('新闻')) {
+    return await getAINews();
+  }
+  
+  // 默认返回任务内容
+  return content || '任务已完成';
+}
+
+// 获取天气信息（示例）
+async function getWeatherInfo() {
+  try {
+    const response = await fetch('https://wttr.in/Shanghai?format=j1');
+    const data = await response.json();
+    const current = data.current_condition[0];
+    return `🌤️ 上海天气\n\n温度：${current.temp_C}°C\n体感：${current.FeelsLikeC}°C\n天气：${current.weatherDesc[0].value}\n风力：${current.windspeedKMH}km/h\n湿度：${current.humidity}%`;
+  } catch (error) {
+    return '天气查询失败，请稍后重试';
+  }
+}
+
+// 获取AI新闻（示例）
+async function getAINews() {
+  try {
+    // 这里可以调用搜索引擎 API
+    // 简化版返回
+    return `📰 上周AI重要动态\n\n1. OpenAI 发布新模型\n2. Claude 3 系列更新\n3. Google Gemini 重大升级\n4. 中国AI政策新动向\n\n（更多详情请访问 AI 新闻网站）`;
+  } catch (error) {
+    return '获取AI新闻失败，请稍后重试';
+  }
+}
+
 // 标记提醒已读
 app.put('/api/reminders/:id/read', async (req, res) => {
   try {

@@ -96,25 +96,40 @@ function RemindersPage({ onBack, onRefresh }) {
                 <div className="reminder-content">
                   <div className="reminder-title">
                     {reminder.title}
-                    {!reminder.read && reminder.notified && (
-                      <span className="sent-badge">已通知</span>
+                    {!reminder.executed && !reminder.notified && (
+                      <span className="pending-badge">待执行</span>
                     )}
-                    {!reminder.read && !reminder.notified && (
-                      <span className="pending-badge">待发送</span>
+                    {reminder.executed && (
+                      <span className="sent-badge">已完成</span>
+                    )}
+                    {!reminder.executed && reminder.notified && (
+                      <span className="sent-badge">已发送</span>
                     )}
                     {!reminder.read && <span className="unread-badge">新</span>}
                   </div>
                   <div className="reminder-time">
                     {reminder.time}
-                    {!reminder.notified && reminder.scheduledAt && (
+                    {!reminder.executed && reminder.scheduledAt && (
                       <span className="schedule-time">
                         （预定：{new Date(reminder.scheduledAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}）
                       </span>
                     )}
+                    {reminder.executed && reminder.executedAt && (
+                      <span className="schedule-time">
+                        （执行：{new Date(reminder.executedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}）
+                      </span>
+                    )}
                   </div>
-                  {reminder.content && (
+                  
+                  {/* 显示任务内容或执行结果 */}
+                  {reminder.taskResult ? (
+                    <div className="reminder-result">
+                      <div className="result-label">执行结果：</div>
+                      <div className="result-content">{reminder.taskResult}</div>
+                    </div>
+                  ) : reminder.content ? (
                     <div className="reminder-message">{reminder.content}</div>
-                  )}
+                  ) : null}
                 </div>
                 <div className="reminder-actions">
                   {!reminder.read && (
