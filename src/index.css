@@ -1208,15 +1208,6 @@ body {
 
 .message-content tr:hover {
   background: rgba(99, 102, 241, 0.1);
-}
-
-/* ============ 消息提醒面板 ============ */
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 14px;
-  cursor: pointer;
-  padding: 8px 12px;
   border-radius: 6px;
 }
 
