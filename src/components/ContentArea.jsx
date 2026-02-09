@@ -36,7 +36,7 @@ const formatMessageTime = (date) => {
     dateStr = `${year}年${month}月${day}日`;
   }
   
-  const timeStr = `${hours.toString().padStart(2, '0')}.${minutes.toString().padStart(2, '0')}`;
+  const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
   
   return `${dateStr} ${timeStr}`;
 };
