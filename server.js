@@ -380,7 +380,18 @@ app.get('/api/reminders/pending-tasks', async (req, res) => {
     const executed = [];
     for (const task of tasks) {
       // 模拟任务执行（实际可调用 AI 或其他服务）
-      const result = await executeReminderTask(task);
+      // 根据任务类型生成结果
+      let taskResult = '';
+
+      if (task.title.includes('天气')) {
+        taskResult = `🌤️ ${task.content || '天气查询'}\n\n⚠️ 自动天气查询暂时不可用\n📍 请直接发送消息"上海天气"获取实时天气`;
+      } else if (task.title.includes('喝水') || task.title.includes('提醒')) {
+        taskResult = `⏰ ${task.title}\n\n${task.content || '提醒时间已到！'}\n        \n💧 记得喝水，保持身体健康！`;
+      } else if (task.title.includes('AI') || task.title.includes('新闻') || task.title.includes('大事')) {
+        taskResult = `📰 ${task.title}\n\n⚠️ 自动新闻查询暂时不可用\n📍 请直接发送消息获取AI最新动态`;
+      } else {
+        taskResult = `✅ ${task.title}\n\n${task.content || '任务已执行完成'}\n        \n执行时间: ${now.toLocaleString('zh-CN')}`;
+      }
       
       // 更新任务结果
       await db.collection('reminders').updateOne(
@@ -389,7 +400,7 @@ app.get('/api/reminders/pending-tasks', async (req, res) => {
           $set: { 
             executed: true, 
             executedAt: now,
-            taskResult: result,
+            taskResult: taskResult,
             notified: true,
             notifiedAt: now
           }
@@ -399,7 +410,7 @@ app.get('/api/reminders/pending-tasks', async (req, res) => {
       executed.push({
         id: task._id.toString(),
         title: task.title,
-        result: result
+        result: taskResult
       });
     }
     
@@ -412,49 +423,6 @@ app.get('/api/reminders/pending-tasks', async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
-
-// 执行提醒任务的辅助函数
-async function executeReminderTask(task) {
-  // 根据任务类型执行不同的逻辑
-  const title = task.title || '';
-  const content = task.content || '';
-  
-  // 天气查询
-  if (title.includes('天气')) {
-    return await getWeatherInfo();
-  }
-  
-  // AI大事汇报
-  if (title.includes('AI') || title.includes('大事') || title.includes('新闻')) {
-    return await getAINews();
-  }
-  
-  // 默认返回任务内容
-  return content || '任务已完成';
-}
-
-// 获取天气信息（示例）
-async function getWeatherInfo() {
-  try {
-    const response = await fetch('https://wttr.in/Shanghai?format=j1');
-    const data = await response.json();
-    const current = data.current_condition[0];
-    return `🌤️ 上海天气\n\n温度：${current.temp_C}°C\n体感：${current.FeelsLikeC}°C\n天气：${current.weatherDesc[0].value}\n风力：${current.windspeedKMH}km/h\n湿度：${current.humidity}%`;
-  } catch (error) {
-    return '天气查询失败，请稍后重试';
-  }
-}
-
-// 获取AI新闻（示例）
-async function getAINews() {
-  try {
-    // 这里可以调用搜索引擎 API
-    // 简化版返回
-    return `📰 上周AI重要动态\n\n1. OpenAI 发布新模型\n2. Claude 3 系列更新\n3. Google Gemini 重大升级\n4. 中国AI政策新动向\n\n（更多详情请访问 AI 新闻网站）`;
-  } catch (error) {
-    return '获取AI新闻失败，请稍后重试';
-  }
-}
 
 // 标记提醒已读
 app.put('/api/reminders/:id/read', async (req, res) => {
@@ -1474,37 +1442,7 @@ app.post('/api/cron-tasks', async (req, res) => {
       taskId = result.insertedId.toString();
     }
     
-    // 创建 OpenClaw cron 任务
-    try {
-      const { cron } = await import('./gateway.cjs');
-      const scheduledMs = new Date(scheduledAt).getTime();
-      const msgTaskId = taskId || Date.now().toString();
-      
-      if (scheduledMs > Date.now()) {
-        await cron.add({
-          name: title,
-          schedule: { kind: 'at', atMs: scheduledMs },
-          payload: { 
-            kind: 'agentTurn', 
-            message: `执行定时任务"${title}"，完成后调用 curl -X POST http://localhost:5000/api/cron/callback -H "Content-Type: application/json" -d '{"taskId":"${msgTaskId}","result":"${content || '任务已完成'}"}'`
-          },
-          sessionTarget: 'isolated'
-        });
-      } else {
-        // 如果时间已过，直接执行
-        await cron.add({
-          name: title,
-          schedule: { kind: 'at', atMs: Date.now() + 1000 },
-          payload: { 
-            kind: 'agentTurn', 
-            message: `执行定时任务"${title}"，完成后调用 curl -X POST http://localhost:5000/api/cron/callback -H "Content-Type: application/json" -d '{"taskId":"${msgTaskId}","result":"${content || '任务已完成'}"}'`
-          },
-          sessionTarget: 'isolated'
-        });
-      }
-    } catch (e) {
-      console.log('创建 cron 任务失败（不影响本地存储）:', e.message);
-    }
+    // 定时任务已保存到数据库，由 cron 脚本每分钟检查执行
     
     res.json({ 
       success: true, 
@@ -1569,7 +1507,7 @@ app.post('/api/cron/callback', async (req, res) => {
     // 更新任务状态
     await db.collection('cron_tasks').updateOne(
       { _id: task._id },
-      { $set: { status: 'completed', executedAt: now, result: result } }
+      { $set: { status: 'completed', executedAt: now, result: taskResult } }
     );
     
     res.json({ success: true, message: '提醒已创建' });
@@ -1598,15 +1536,31 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
     const executed = [];
     for (const task of tasks) {
       // 生成任务结果
-      let result = '';
       
       // 根据任务类型生成结果
+      
       if (task.title.includes('天气')) {
-        result = await getWeatherInfo();
+        taskResult = `🌤️ ${task.content || '天气查询'}
+
+⚠️ 自动天气查询暂时不可用
+📍 请直接发送消息"上海天气"获取实时天气`;
+      } else if (task.title.includes('喝水') || task.title.includes('提醒')) {
+        taskResult = `⏰ ${task.title}
+
+${task.content || '提醒时间已到！'}
+        
+💧 记得喝水，保持身体健康！`;
       } else if (task.title.includes('AI') || task.title.includes('新闻') || task.title.includes('大事')) {
-        result = await getAINews();
+        taskResult = `📰 ${task.title}
+
+⚠️ 自动新闻查询暂时不可用
+📍 请直接发送消息获取AI最新动态`;
       } else {
-        result = task.content || '任务已执行完成';
+        taskResult = `✅ ${task.title}
+
+${task.content || '任务已执行完成'}
+        
+执行时间: ${now.toLocaleString('zh-CN')}`;
       }
       
       // 在 reminders 中创建提醒消息
@@ -1618,7 +1572,7 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
         read: false,
         notified: true,
         notifiedAt: now,
-        taskResult: result,
+        taskResult: taskResult,
         executed: true,
         executedAt: now
       };
@@ -1632,7 +1586,7 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
           $set: { 
             status: 'completed', 
             executedAt: now,
-            result: result
+            result: taskResult
           }
         }
       );
@@ -1640,7 +1594,7 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
       executed.push({
         id: task._id.toString(),
         title: task.title,
-        result: result
+        result: taskResult
       });
     }
     
