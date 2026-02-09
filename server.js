@@ -1469,9 +1469,10 @@ app.post('/api/cron-tasks', async (req, res) => {
     if (db) {
       const result = await db.collection('cron_tasks').insertOne(task);
       task._id = result.insertedId;
+      taskId = result.insertedId.toString();
     }
     
-    // 尝试创建 OpenClaw cron 任务
+    // 创建 OpenClaw cron 任务
     try {
       const { cron } = await import('./gateway.cjs');
       const scheduledMs = new Date(scheduledAt).getTime();
@@ -1481,7 +1482,7 @@ app.post('/api/cron-tasks', async (req, res) => {
           schedule: { kind: 'at', atMs: scheduledMs },
           payload: { 
             kind: 'agentTurn', 
-            message: `${title}: ${content}` 
+            message: `执行定时任务"${title}"，完成后调用 curl -X POST http://localhost:5000/api/cron/callback -H "Content-Type: application/json" -d '{"taskId":"${taskId}","result":"${content || '任务已完成'}"}'`
           },
           sessionTarget: 'isolated'
         });
@@ -1513,6 +1514,126 @@ app.delete('/api/cron-tasks/:id', async (req, res) => {
     }
     
     res.json({ success: true, message: '任务已删除' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Cron 执行后的回调（在 reminders 中创建提醒）
+app.post('/api/cron/callback', async (req, res) => {
+  try {
+    const { taskId, result } = req.body;
+    
+    if (!db || !taskId) {
+      return res.json({ success: false, error: '缺少参数' });
+    }
+    
+    const task = await db.collection('cron_tasks').findOne({ _id: new ObjectId(taskId) });
+    if (!task) {
+      return res.json({ success: false, error: '任务不存在' });
+    }
+    
+    const now = new Date();
+    
+    // 在 reminders 中创建提醒
+    const reminder = {
+      title: task.title,
+      content: task.content,
+      scheduledAt: task.scheduledAt,
+      createdAt: now,
+      read: false,
+      notified: true,
+      notifiedAt: now,
+      taskResult: result || task.content || '任务已执行完成',
+      executed: true,
+      executedAt: now
+    };
+    
+    await db.collection('reminders').insertOne(reminder);
+    
+    // 更新任务状态
+    await db.collection('cron_tasks').updateOne(
+      { _id: task._id },
+      { $set: { status: 'completed', executedAt: now, result: result } }
+    );
+    
+    res.json({ success: true, message: '提醒已创建' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// 执行到时的定时任务（供 cron 脚本调用）
+app.post('/api/cron-tasks/execute', async (req, res) => {
+  try {
+    if (!db) {
+      return res.json({ success: true, executed: [], message: '无数据库' });
+    }
+    
+    const now = new Date();
+    
+    // 查找已到时的待执行任务
+    const tasks = await db.collection('cron_tasks')
+      .find({ 
+        scheduledAt: { $lte: now },
+        status: 'pending'
+      })
+      .toArray();
+    
+    const executed = [];
+    for (const task of tasks) {
+      // 生成任务结果
+      let result = '';
+      
+      // 根据任务类型生成结果
+      if (task.title.includes('天气')) {
+        result = await getWeatherInfo();
+      } else if (task.title.includes('AI') || task.title.includes('新闻') || task.title.includes('大事')) {
+        result = await getAINews();
+      } else {
+        result = task.content || '任务已执行完成';
+      }
+      
+      // 在 reminders 中创建提醒消息
+      const reminder = {
+        title: task.title,
+        content: task.content,
+        scheduledAt: task.scheduledAt,
+        createdAt: now,
+        read: false,
+        notified: true,
+        notifiedAt: now,
+        taskResult: result,
+        executed: true,
+        executedAt: now
+      };
+      
+      await db.collection('reminders').insertOne(reminder);
+      
+      // 更新任务状态为已完成
+      await db.collection('cron_tasks').updateOne(
+        { _id: task._id },
+        { 
+          $set: { 
+            status: 'completed', 
+            executedAt: now,
+            result: result
+          }
+        }
+      );
+      
+      executed.push({
+        id: task._id.toString(),
+        title: task.title,
+        result: result
+      });
+    }
+    
+    res.json({ 
+      success: true, 
+      executed,
+      message: `已执行 ${executed.length} 个任务`
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
