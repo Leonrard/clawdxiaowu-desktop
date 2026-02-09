@@ -1466,6 +1466,8 @@ app.post('/api/cron-tasks', async (req, res) => {
       executedAt: null
     };
     
+    let taskId = null;
+    
     if (db) {
       const result = await db.collection('cron_tasks').insertOne(task);
       task._id = result.insertedId;
@@ -1476,13 +1478,26 @@ app.post('/api/cron-tasks', async (req, res) => {
     try {
       const { cron } = await import('./gateway.cjs');
       const scheduledMs = new Date(scheduledAt).getTime();
+      const msgTaskId = taskId || Date.now().toString();
+      
       if (scheduledMs > Date.now()) {
         await cron.add({
           name: title,
           schedule: { kind: 'at', atMs: scheduledMs },
           payload: { 
             kind: 'agentTurn', 
-            message: `执行定时任务"${title}"，完成后调用 curl -X POST http://localhost:5000/api/cron/callback -H "Content-Type: application/json" -d '{"taskId":"${taskId}","result":"${content || '任务已完成'}"}'`
+            message: `执行定时任务"${title}"，完成后调用 curl -X POST http://localhost:5000/api/cron/callback -H "Content-Type: application/json" -d '{"taskId":"${msgTaskId}","result":"${content || '任务已完成'}"}'`
+          },
+          sessionTarget: 'isolated'
+        });
+      } else {
+        // 如果时间已过，直接执行
+        await cron.add({
+          name: title,
+          schedule: { kind: 'at', atMs: Date.now() + 1000 },
+          payload: { 
+            kind: 'agentTurn', 
+            message: `执行定时任务"${title}"，完成后调用 curl -X POST http://localhost:5000/api/cron/callback -H "Content-Type: application/json" -d '{"taskId":"${msgTaskId}","result":"${content || '任务已完成'}"}'`
           },
           sessionTarget: 'isolated'
         });
@@ -1495,7 +1510,7 @@ app.post('/api/cron-tasks', async (req, res) => {
       success: true, 
       task: {
         ...task,
-        id: task._id?.toString() || Date.now().toString()
+        id: task._id?.toString() || taskId || Date.now().toString()
       },
       message: '定时任务创建成功'
     });
