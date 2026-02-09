@@ -145,7 +145,7 @@ function RemindersPage({ onBack, onRefresh }) {
           onQueryWeather={queryWeather}
         />
       ) : (
-        <TasksTab onRefresh={fetchReminders} />
+        <TasksTab onRefresh={fetchReminders} selectedTask={selectedTask} setSelectedTask={setSelectedTask} />
       )}
     </div>
   );
@@ -263,7 +263,7 @@ function RemindersTab({ reminders, loading, unreadCount, onMarkAsRead, onMarkAll
 }
 
 // 定时任务 Tab
-function TasksTab({ onRefresh }) {
+function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);

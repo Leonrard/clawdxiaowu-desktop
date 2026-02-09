@@ -794,6 +794,13 @@ app.post('/api/chat', async (req, res) => {
       );
       console.log(`📋 任务 ${activeTaskId} → completed（AI回复完成）`);
     }
+    
+    // 返回 AI 回复
+    res.json({ 
+      success: true, 
+      reply: responseText,
+      message: responseText 
+    });
   } catch (error) {
     console.error('处理消息失败:', error);
     res.status(500).json({ success: false, error: error.message });
