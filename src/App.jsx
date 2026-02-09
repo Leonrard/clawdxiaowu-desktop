@@ -24,7 +24,6 @@ function App() {
   const [currentView, setCurrentView] = useState('chat');
   const [editingTask, setEditingTask] = useState(null);
   const [editTitle, setEditTitle] = useState('');
-  const [showReminders, setShowReminders] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
   // 处理登录
@@ -292,11 +291,6 @@ function App() {
             ))}
           </div>
         </div>
-
-            setShowReminders(false);
-            fetchUnreadCount();
-          }} />
-        )}
 
         {/* 技能管理入口 */}
         <div style={{ 
