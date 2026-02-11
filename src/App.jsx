@@ -413,26 +413,30 @@ function App() {
         )}
       </div>
       
-      {/* 提醒按钮 - 固定在右上角 */}
-      <button 
-        className="content-action-btn reminder-btn"
-        onClick={() => handleViewChange('reminders')}
-        title="消息提醒"
-      >
-        <span>🔔</span>
-        {unreadCount > 0 && (
-          <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-        )}
-      </button>
+      {/* 提醒按钮 - 固定在右上角（非消息提醒页面时显示） */}
+      {currentView !== 'reminders' && (
+        <button 
+          className="content-action-btn reminder-btn"
+          onClick={() => handleViewChange('reminders')}
+          title="消息提醒"
+        >
+          <span>🔔</span>
+          {unreadCount > 0 && (
+            <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+          )}
+        </button>
+      )}
       
-      {/* 移动端菜单按钮 */}
-      <button 
-        className="mobile-menu-toggle"
-        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        title="菜单"
-      >
-        {isMobileMenuOpen ? '✕' : '☰'}
-      </button>
+      {/* 移动端菜单按钮（非消息提醒/技能/文件页面时显示） */}
+      {currentView === 'chat' && (
+        <button 
+          className="mobile-menu-toggle"
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          title="菜单"
+        >
+          {isMobileMenuOpen ? '✕' : '☰'}
+        </button>
+      )}
       
       {/* 移动端遮罩层 */}
       {isMobileMenuOpen && (

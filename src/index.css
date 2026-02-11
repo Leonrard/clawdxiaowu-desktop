@@ -1211,8 +1211,32 @@ body {
   border-radius: 6px;
 }
 
-.back-btn:hover {
+.back-btn {
+  padding: 8px 16px;
   background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.15s;
+  z-index: 1006;
+  flex-shrink: 0;
+  order: 2; /* 放在右侧 */
+}
+
+.back-btn:hover {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+/* 移动端返回按钮优化 */
+@media (max-width: 768px) {
+  .reminders-page-header .back-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
 }
 
 .mark-all-read-btn {
@@ -1733,6 +1757,26 @@ body {
 
 .reminders-page-header {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  z-index: 1005;
+  position: relative;
+}
+
+.reminders-page-header h1 {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 600;
+  order: 1; /* 标题在左侧 */
+}
+
+.reminders-page-header .back-btn {
+  order: 2; /* 返回按钮在右侧 */
 }
 
 .reminders-page-content {
