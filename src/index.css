@@ -434,6 +434,40 @@ body {
   color: var(--primary);
 }
 
+/* 语音输入按钮 */
+.voice-input-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 20px;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.voice-input-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.voice-input-btn.recording {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  color: #ef4444;
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
 .input-wrapper {
   flex: 1;
   position: relative;
@@ -749,6 +783,7 @@ body {
   }
 
   .file-upload-btn,
+  .voice-input-btn,
   .send-btn {
     width: 40px;
     height: 40px;

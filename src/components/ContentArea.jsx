@@ -154,6 +154,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -278,6 +279,51 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
 
   const removeFile = (fileName) => {
     setAttachments(prev => prev.filter(f => f.name !== fileName));
+  };
+
+  // 语音输入处理函数
+  const handleVoiceInput = () => {
+    // 检查浏览器是否支持Web Speech API
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+      alert('您的浏览器不支持语音输入，请使用Chrome或Edge浏览器');
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'zh-CN'; // 设置为中文
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    if (isRecording) {
+      // 停止录音
+      recognition.stop();
+      setIsRecording(false);
+    } else {
+      // 开始录音
+      setIsRecording(true);
+      
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        setInput(prev => prev + transcript);
+        setIsRecording(false);
+      };
+
+      recognition.onerror = (event) => {
+        console.error('语音识别错误:', event.error);
+        setIsRecording(false);
+        if (event.error !== 'no-speech') {
+          alert('语音识别失败，请重试');
+        }
+      };
+
+      recognition.onend = () => {
+        setIsRecording(false);
+      };
+
+      recognition.start();
+    }
   };
 
   // 添加处理过程状态
@@ -567,6 +613,15 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           ))}
         </div>
         <div className="input-container">
+          {/* 语音输入按钮 */}
+          <button
+            className={`voice-input-btn ${isRecording ? 'recording' : ''}`}
+            onClick={handleVoiceInput}
+            title="语音输入"
+          >
+            {isRecording ? '🔴' : '🎤'}
+          </button>
+          
           <input
             type="file"
             className="file-input"
