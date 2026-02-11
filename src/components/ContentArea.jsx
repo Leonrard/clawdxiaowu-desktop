@@ -155,6 +155,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   const [attachments, setAttachments] = useState([]);
   const [isTyping, setIsTyping] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [mediaRecorder, setMediaRecorder] = useState(null);
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -283,46 +284,74 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
 
   // 语音输入处理函数
   const handleVoiceInput = () => {
-    // 检查浏览器是否支持Web Speech API
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    
-    if (!SpeechRecognition) {
-      alert('您的浏览器不支持语音输入，请使用Chrome或Edge浏览器');
+    // 检查浏览器是否支持MediaRecorder API
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('您的浏览器不支持语音录制，请使用Chrome或Edge浏览器');
       return;
     }
 
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'zh-CN'; // 设置为中文
-    recognition.continuous = false;
-    recognition.interimResults = false;
-
     if (isRecording) {
       // 停止录音
-      recognition.stop();
+      mediaRecorder?.stop();
       setIsRecording(false);
     } else {
       // 开始录音
-      setIsRecording(true);
-      
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        setInput(prev => prev + transcript);
-        setIsRecording(false);
-      };
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => {
+          const chunks = [];
+          const mediaRecorder = new MediaRecorder(stream);
+          
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) {
+              chunks.push(e.data);
+            }
+          };
+          
+          mediaRecorder.onstop = async () => {
+            // 停止所有音轨
+            stream.getTracks().forEach(track => track.stop());
+            
+            // 将录音转换为音频文件
+            const blob = new Blob(chunks, { type: 'audio/webm' });
+            
+            // 发送到后端进行语音识别
+            await processVoiceInput(blob);
+          };
+          
+          mediaRecorder.start();
+          setMediaRecorder(mediaRecorder);
+          setIsRecording(true);
+        })
+        .catch(err => {
+          console.error('获取麦克风失败:', err);
+          alert('无法访问麦克风，请检查权限设置');
+        });
+    }
+  };
 
-      recognition.onerror = (event) => {
-        console.error('语音识别错误:', event.error);
-        setIsRecording(false);
-        if (event.error !== 'no-speech') {
-          alert('语音识别失败，请重试');
-        }
-      };
+  // 处理语音输入
+  const processVoiceInput = async (audioBlob) => {
+    try {
+      const formData = new FormData();
+      formData.append('audio', audioBlob, 'voice.webm');
 
-      recognition.onend = () => {
-        setIsRecording(false);
-      };
+      // 调用后端语音识别API
+      const response = await fetch(`${API_BASE}/stt`, {
+        method: 'POST',
+        body: formData
+      });
 
-      recognition.start();
+      const data = await response.json();
+
+      if (data.success) {
+        // 将识别的文字添加到输入框
+        setInput(prev => prev + data.text);
+      } else {
+        alert('语音识别失败: ' + data.error);
+      }
+    } catch (error) {
+      console.error('语音识别错误:', error);
+      alert('语音识别失败，请重试');
     }
   };
 
