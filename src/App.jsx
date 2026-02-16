@@ -236,7 +236,7 @@ function App() {
         <div className="sidebar-header">
           <div className="logo">
             <div className="logo-icon">🤖</div>
-            <span>AI Agent</span>
+            <span> clawd小吴</span>
           </div>
           <button 
             className="new-task-btn" 
@@ -451,7 +451,7 @@ function App() {
         <div className="mobile-menu-header">
           <div className="logo">
             <div className="logo-icon">🤖</div>
-            <span>AI Agent</span>
+            <span> clawd小吴</span>
           </div>
           <button 
             className="new-task-btn" 

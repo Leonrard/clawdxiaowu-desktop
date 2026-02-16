@@ -157,6 +157,11 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState(null);
   const messagesEndRef = useRef(null);
+  
+  // 检测是否支持语音录制（需要安全上下文：localhost 或 HTTPS）
+  const isVoiceSupported = (window.location.hostname === 'localhost' || 
+                            window.location.hostname === '127.0.0.1' || 
+                            window.location.protocol === 'https:');
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -285,8 +290,9 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   // 语音输入处理函数
   const handleVoiceInput = () => {
     // 检查浏览器是否支持MediaRecorder API
+    // 注意：通过IP地址访问时，浏览器会限制麦克风权限（安全策略）
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('您的浏览器不支持语音录制，请使用Chrome或Edge浏览器');
+      alert('您的浏览器不支持语音录制，请使用Chrome或Edge浏览器（需在localhost环境下使用）');
       return;
     }
 
@@ -642,14 +648,16 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           ))}
         </div>
         <div className="input-container">
-          {/* 语音输入按钮 */}
-          <button
-            className={`voice-input-btn ${isRecording ? 'recording' : ''}`}
-            onClick={handleVoiceInput}
-            title="语音输入"
-          >
-            {isRecording ? '🔴' : '🎤'}
-          </button>
+          {/* 语音输入按钮 - 仅在安全上下文中显示 */}
+          {isVoiceSupported && (
+            <button
+              className={`voice-input-btn ${isRecording ? 'recording' : ''}`}
+              onClick={handleVoiceInput}
+              title="语音输入"
+            >
+              {isRecording ? '🔴' : '🎤'}
+            </button>
+          )}
           
           <input
             type="file"

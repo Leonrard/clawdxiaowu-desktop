@@ -119,8 +119,8 @@ function Login({ onLogin }) {
             <div className="logo-ring"></div>
             <div className="logo-inner">🤖</div>
           </div>
-          <h1>AI Agent Platform</h1>
-          <p>智能助手工作台</p>
+          <h1>clawd小吴工作台</h1>
+          <p>AI 智能助手</p>
         </div>
         
         <form onSubmit={handleSubmit} className="login-form">

@@ -66,6 +66,105 @@ async function connectDB() {
   }
 }
 
+// OpenClaw Gateway API 配置
+const OPENCLAW_GATEWAY_URL = 'http://127.0.0.1:18789/v1/chat/completions';
+// 注意：不使用环境变量，直接使用配置文件中的 token
+const OPENCLAW_GATEWAY_TOKEN = '432b5816350b1e1018c10403c3585f91992afa045f598818';
+
+// OpenClaw 请求队列（备用，用于并发控制）
+const openclawQueue = [];
+let isProcessingQueue = false;
+
+// 通过 Gateway HTTP API 调用 OpenClaw（支持独立 session）
+async function callOpenClawGateway(taskId, message) {
+  const sessionKey = taskId ? `workbench:task:${taskId}` : 'workbench:default';
+  
+  const response = await fetch(OPENCLAW_GATEWAY_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${OPENCLAW_GATEWAY_TOKEN}`,
+      'x-openclaw-agent-id': 'main',
+      'x-openclaw-session-key': sessionKey
+    },
+    body: JSON.stringify({
+      model: 'openclaw:main',
+      messages: [{ role: 'user', content: message }],
+      stream: false
+    })
+  });
+  
+  if (!response.ok) {
+    throw new Error(`Gateway API error: ${response.status} ${response.statusText}`);
+  }
+  
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
+// 备用：命令行方式（当 Gateway 不可用时）
+async function queueOpenClawRequest(taskId, fullContext) {
+  return new Promise((resolve, reject) => {
+    openclawQueue.push({ taskId, fullContext, resolve, reject });
+    processQueue();
+  });
+}
+
+async function processQueue() {
+  if (isProcessingQueue || openclawQueue.length === 0) return;
+  
+  isProcessingQueue = true;
+  const { taskId, fullContext, resolve, reject } = openclawQueue.shift();
+  
+  try {
+    const sessionId = taskId ? `ai-workspace-task-${taskId}` : 'ai-workspace-chat';
+    const args = [
+      'agent', '--local', '--agent', 'main',
+      '--session-id', sessionId,
+      '--message', fullContext,
+      '--json'
+    ];
+    
+    const child = spawn('openclaw', args, { encoding: 'utf-8' });
+    
+    let stdout = '';
+    let stderr = '';
+    
+    child.stdout.on('data', (data) => { stdout += data; });
+    child.stderr.on('data', (data) => { stderr += data; });
+    
+    child.on('close', (code) => {
+      isProcessingQueue = false;
+      processQueue(); // 处理下一个
+      
+      if (code !== 0 && !stdout) {
+        reject(new Error(`Process exited with code ${code}: ${stderr}`));
+      } else {
+        resolve(stdout);
+      }
+    });
+    
+    child.on('error', (err) => {
+      isProcessingQueue = false;
+      processQueue();
+      reject(err);
+    });
+    
+    // 超时处理
+    setTimeout(() => {
+      child.kill();
+      isProcessingQueue = false;
+      processQueue();
+      reject(new Error('Process timeout'));
+    }, 120000);
+    
+  } catch (err) {
+    isProcessingQueue = false;
+    processQueue();
+    reject(err);
+  }
+}
+
 // 初始化默认数据
 async function initDefaultData() {
   const count = await db.collection('tasks').countDocuments();
@@ -505,23 +604,28 @@ app.post('/api/chat/stream', async (req, res) => {
     let toolCalls = [];
     
     try {
-      const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullContext)} --json`;
-      console.log('🤖 调用 Clawdbot Agent...');
+      console.log('🤖 调用 OpenClaw Gateway API...');
       
-      const result = await new Promise((resolve, reject) => {
-        exec(command, {
-          encoding: 'utf-8',
-          timeout: 120000,
-          maxBuffer: 20 * 1024 * 1024
-        }, (error, stdout, stderr) => {
-          if (error) reject(error);
-          else resolve(stdout);
-        });
-      });
-      
+      // 优先使用 Gateway HTTP API（支持独立 session）
+      let result;
+      let isGatewayMode = false;
       try {
-        // 提取 JSON（OpenClaw 输出可能被日志包围）
-        let jsonText = result;
+        result = await callOpenClawGateway(taskId, fullContext);
+        console.log('✅ Gateway API 调用成功');
+        isGatewayMode = true;
+        // Gateway API 直接返回纯文本，无需解析
+        response = result;
+        console.log('📦 Gateway 返回内容:', result.substring(0, 200));
+      } catch (gatewayError) {
+        console.log('⚠️ Gateway API 失败，退回到命令行模式:', gatewayError.message);
+        result = await queueOpenClawRequest(taskId, fullContext);
+      }
+      
+      // 只有命令行模式需要解析 JSON
+      if (!isGatewayMode) {
+        try {
+          // 提取 JSON（OpenClaw 输出可能被日志包围）
+          let jsonText = result;
         
         // 查找 { 开头的 JSON
         const jsonStart = result.indexOf('{');
@@ -560,34 +664,35 @@ app.post('/api/chat/stream', async (req, res) => {
         }
         
         console.log('✅ AI 回复成功:', response.substring(0, 100));
-      } catch (parseError) {
-        console.warn('JSON 解析失败，尝试提取文本:', parseError.message);
-        
-        // 如果 JSON 解析失败，尝试提取工具调用信息
-        const toolKeywords = ['python3', 'exec', 'bash', 'node', 'clawhub', 'generate', 'create'];
-        for (const keyword of toolKeywords) {
-          if (result.includes(keyword)) {
-            toolCalls.push(keyword);
+        } catch (parseError) {
+          console.warn('JSON 解析失败，尝试提取文本:', parseError.message);
+          
+          // 如果 JSON 解析失败，尝试提取工具调用信息
+          const toolKeywords = ['python3', 'exec', 'bash', 'node', 'clawhub', 'generate', 'create'];
+          for (const keyword of toolKeywords) {
+            if (result.includes(keyword)) {
+              toolCalls.push(keyword);
+            }
+          }
+          if (toolCalls.length > 0) {
+            sendProcess('tools', `执行命令: ${[...new Set(toolCalls)].join(' | ')}`, 70);
+          }
+          
+          // 尝试从日志中提取有效内容
+          const lines = result.split('\n');
+          const meaningfulLines = lines.filter(l => 
+            !l.startsWith('[plugins]') && 
+            !l.includes('Registered') &&
+            l.trim().length > 10
+          );
+          
+          if (meaningfulLines.length > 0) {
+            response = meaningfulLines.join('\n').substring(0, 500);
+          } else {
+            response = '处理完成';
           }
         }
-        if (toolCalls.length > 0) {
-          sendProcess('tools', `执行命令: ${[...new Set(toolCalls)].join(' | ')}`, 70);
-        }
-        
-        // 尝试从日志中提取有效内容
-        const lines = result.split('\n');
-        const meaningfulLines = lines.filter(l => 
-          !l.startsWith('[plugins]') && 
-          !l.includes('Registered') &&
-          l.trim().length > 10
-        );
-        
-        if (meaningfulLines.length > 0) {
-          response = meaningfulLines.join('\n').substring(0, 500);
-        } else {
-          response = '处理完成';
-        }
-      }
+      } // end if (!isGatewayMode)
     } catch (error) {
       console.error('❌ AI 调用失败:', error.message);
       response = `处理过程中遇到问题：${error.message}`;
@@ -709,65 +814,58 @@ app.post('/api/chat', async (req, res) => {
       });
     }
     
-    // 调用 Clawdbot Agent 处理（异步）
+    // 调用 OpenClaw Agent 处理（异步）
     let responseText = `收到！我已经理解你的需求。`;
     let fullResponse = null; // 保存完整响应用于调试
     
     try {
-      // 使用固定会话 ID 复用会话（更快）
-      const command = `openclaw agent --local --agent main --session-id "ai-workspace-chat" --message ${JSON.stringify(fullContext)} --json`;
-      console.log('🤖 调用 Clawdbot Agent...');
+      console.log('🤖 调用 OpenClaw Gateway API...');
       console.log('📚 历史消息数:', history.length);
       
-      const result = await new Promise((resolve, reject) => {
-        exec(command, {
-          encoding: 'utf-8',
-          timeout: 120000,
-          maxBuffer: 20 * 1024 * 1024
-        }, (error, stdout, stderr) => {
-          if (error) {
-            reject(error);
-          } else {
-            resolve(stdout);
-          }
-        });
-      });
-      
-      fullResponse = result;
-      console.log('📦 OpenClaw 返回原始结果:', result.substring(0, 500));
-      
-      // 尝试解析 JSON，提取 text 字段
+      // 优先使用 Gateway HTTP API（支持独立 session）
+      let result;
       try {
-        const aiData = JSON.parse(result);
+        result = await callOpenClawGateway(taskId, fullContext);
+        console.log('✅ Gateway API 调用成功');
+        // Gateway API 直接返回文本，不需要解析
+        responseText = result;
+      } catch (gatewayError) {
+        console.log('⚠️ Gateway API 失败，退回到命令行模式:', gatewayError.message);
+        result = await queueOpenClawRequest(taskId, fullContext);
+        fullResponse = result;
+        console.log('📦 OpenClaw 返回原始结果:', result.substring(0, 500));
         
-        // 如果有 payloads，提取所有文本
-        if (aiData && aiData.payloads && aiData.payloads.length > 0) {
-          responseText = aiData.payloads.map(p => p.text || '').filter(t => t).join('\n\n');
-        } else if (aiData && aiData.text) {
-          // 直接是文本
-          responseText = aiData.text;
-        } else {
-          responseText = result.trim();
-        }
-      } catch (parseError) {
-        // 如果不是 JSON，尝试提取 AI 回复内容
-        const textMatch = result.match(/"text":\s*"([^"]+)"/);
-        if (textMatch) {
-          responseText = textMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
-        } else {
-          // 去除日志，保留最后的 JSON
-          const jsonMatch = result.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            try {
-              const aiData = JSON.parse(jsonMatch[0]);
-              if (aiData && aiData.payloads && aiData.payloads.length > 0) {
-                responseText = aiData.payloads.map(p => p.text || '').filter(t => t).join('\n\n');
-              }
-            } catch {
-              responseText = result.trim();
-            }
+        // 尝试解析 JSON，提取 text 字段
+        try {
+          const aiData = JSON.parse(result);
+          
+          // 如果有 payloads，提取所有文本
+          if (aiData && aiData.payloads && aiData.payloads.length > 0) {
+            responseText = aiData.payloads.map(p => p.text || '').filter(t => t).join('\n\n');
+          } else if (aiData && aiData.text) {
+            // 直接是文本
+            responseText = aiData.text;
           } else {
             responseText = result.trim();
+          }
+        } catch (parseError) {
+          // 如果不是 JSON，尝试提取 AI 回复内容
+          const textMatch = result.match(/"text":\s*"([^"]+)"/);
+          if (textMatch) {
+            responseText = textMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+          } else {
+            // 去除日志，保留最后的 JSON
+            const jsonMatch = result.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+              try {
+                const parsed = JSON.parse(jsonMatch[0]);
+                responseText = parsed.text || parsed.payloads?.[0]?.text || result.trim();
+              } catch {
+                responseText = result.trim();
+              }
+            } else {
+              responseText = result.trim();
+            }
           }
         }
       }
@@ -1362,6 +1460,64 @@ app.get('/api/cron-tasks', async (req, res) => {
   }
 });
 
+    // 同步任务到OpenClaw
+async function syncTaskToOpenClaw(task) {
+  try {
+    // 将任务转换为OpenClaw cron格式
+    const scheduledAt = task.scheduledAt || new Date();
+    
+    // 格式化时间为ISO 8601格式 (2026-02-13T20:00:00.000Z)
+    const isoTime = scheduledAt.toISOString();
+    
+    // 构建OpenClaw cron add命令
+    const command = 'openclaw';
+    const args = [
+      'cron', 'add',
+      '--name', task.title,
+      '--system-event', task.content,
+      '--at', isoTime,
+      '--session', 'main',
+      '--json'
+    ];
+    
+    // 使用spawn异步执行，不等待结果
+    const proc = spawn(command, args, {
+      detached: true,
+      stdio: 'ignore'
+    });
+    
+    proc.unref();
+    
+    console.log(`✅ 任务已同步到OpenClaw: ${task.title} (${isoTime})`);
+    return true;
+  } catch (error) {
+    console.error(`❌ 同步到OpenClaw失败: ${error.message}`);
+    return false;
+  }
+}
+
+// 删除定时任务时同步删除OpenClaw任务
+async function deleteTaskFromOpenClaw(openclawId) {
+  try {
+    if (openclawId) {
+      const command = 'openclaw';
+      const args = ['cron', 'rm', openclawId, '--json'];
+      
+      const proc = spawn(command, args, {
+        detached: true,
+        stdio: 'ignore'
+      });
+      
+      proc.unref();
+      console.log(`✅ OpenClaw任务已删除: ${openclawId}`);
+    }
+    return true;
+  } catch (error) {
+    console.error(`❌ 删除OpenClaw任务失败: ${error.message}`);
+    return false;
+  }
+}
+
 // 创建定时任务
 app.post('/api/cron-tasks', async (req, res) => {
   try {
@@ -1379,11 +1535,23 @@ app.post('/api/cron-tasks', async (req, res) => {
     };
     
     let taskId = null;
+    let syncResult = false;
     
     if (db) {
       const result = await db.collection('cron_tasks').insertOne(task);
       task._id = result.insertedId;
       taskId = result.insertedId.toString();
+      
+      // 同步到OpenClaw（不阻塞响应）
+      syncTaskToOpenClaw(task).then(synced => {
+        if (synced) {
+          // 更新OpenclawId
+          db.collection('cron_tasks').updateOne(
+            { _id: result.insertedId },
+            { $set: { openclawId: `workbench-${taskId}` } }
+          );
+        }
+      });
     }
     
     res.json({ 
@@ -1405,7 +1573,16 @@ app.delete('/api/cron-tasks/:id', async (req, res) => {
     const { id } = req.params;
     
     if (db) {
+      // 先获取任务信息，找到OpenClaw ID
+      const task = await db.collection('cron_tasks').findOne({ _id: new ObjectId(id) });
+      
+      // 删除MongoDB记录
       await db.collection('cron_tasks').deleteOne({ _id: new ObjectId(id) });
+      
+      // 同步删除OpenClaw任务
+      if (task?.openclawId) {
+        deleteTaskFromOpenClaw(task.openclawId);
+      }
     }
     
     res.json({ success: true, message: '任务已删除' });

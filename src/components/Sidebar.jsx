@@ -144,7 +144,7 @@ function Sidebar({ tasks, currentTask, onSelectTask, onNewTask, onTaskUpdate, on
       <div className="sidebar-header">
         <div className="logo">
           <div className="logo-icon">🤖</div>
-          <span>AI Agent</span>
+          <span> clawd小吴</span>
         </div>
         <button className="new-task-btn" onClick={onNewTask}>
           <span>➕</span>
