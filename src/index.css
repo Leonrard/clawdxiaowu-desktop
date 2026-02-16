@@ -851,13 +851,15 @@ body {
     padding: 8px 12px;
   }
   
+  /* 移动端 logo 保留文字 */
   .logo span {
-    display: none;
+    font-size: 14px;
   }
   
-  .logo::after {
+  /* 移除重复的 emoji */
+  /* .logo::after {
     content: '🤖';
-  }
+  } */
   
   .new-task-btn {
     padding: 8px;
