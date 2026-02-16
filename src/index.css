@@ -677,10 +677,11 @@ body {
     display: none;
   }
 
-  .new-task-btn::after {
+  /* 移除重复的 + 号 */
+  /* .new-task-btn::after {
     content: '+';
     font-size: 18px;
-  }
+  } */
 
   /* 任务列表隐藏 */
   .task-list {
