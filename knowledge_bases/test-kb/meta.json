@@ -1,0 +1,20 @@
+{
+  "kb_id": "test-kb",
+  "name": "测试知识库",
+  "files": [
+    {
+      "name": "个人简历20240529.pdf",
+      "ext": ".pdf",
+      "added_at": "2026-02-17T13:32:41.533621",
+      "chunk_count": 2
+    }
+  ],
+  "chunk_count": 2,
+  "created_at": "2026-02-17T10:11:22.531388",
+  "updated_at": "2026-02-17T13:33:57.098829",
+  "config": {
+    "chunk_size": 500,
+    "chunk_overlap": 50,
+    "embedding_model": "BAAI/bge-m3"
+  }
+}

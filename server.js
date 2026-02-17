@@ -4,7 +4,9 @@ import multer from 'multer';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import { exec, spawn } from 'child_process';
+import { exec as execCmd, spawn } from 'child_process';
+import { promisify } from 'util';
+const exec = promisify(execCmd);
 import { MongoClient, ObjectId } from 'mongodb';
 import { parseDocument } from './documentParser.js';
 
@@ -1828,7 +1830,130 @@ app.post('/api/cron-tasks/execute', async (req, res) => {
   }
 });
 
-// ============ 定时任务 API 结束 ============
+// ============ 知识库 API (代理到3000端口) ============
+
+const KB_API = 'http://localhost:3000/api/knowledge-bases';
+
+app.get('/api/knowledge-bases', async (req, res) => {
+  try {
+    const response = await fetch(KB_API);
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post('/api/knowledge-bases', async (req, res) => {
+  try {
+    const { kb_id, name } = req.body;
+    const formData = new URLSearchParams();
+    formData.append('kb_id', kb_id);
+    formData.append('name', name);
+    const response = await fetch(KB_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formData
+    });
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.get('/api/knowledge-bases/:kb_id', async (req, res) => {
+  try {
+    const kb_id = req.params.kb_id;
+    const response = await fetch(`${KB_API}/${kb_id}`);
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post('/api/knowledge-bases/:kb_id/files', upload.single('file'), async (req, res) => {
+  try {
+    const kb_id = req.params.kb_id;
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: '请选择文件' });
+    }
+    const formData = new FormData();
+    formData.append('file', req.file.buffer, req.file.originalname);
+    formData.append('chunk_size', req.body.chunk_size || '500');
+    formData.append('chunk_overlap', req.body.chunk_overlap || '50');
+    const response = await fetch(`${KB_API}/${kb_id}/files`, {
+      method: 'POST',
+      body: formData
+    });
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post('/api/knowledge-bases/:kb_id/files/:filename/parse', async (req, res) => {
+  try {
+    const { kb_id, filename } = req.params;
+    const formData = new URLSearchParams();
+    formData.append('chunk_size', req.body.chunk_size || '500');
+    formData.append('chunk_overlap', req.body.chunk_overlap || '50');
+    const response = await fetch(`${KB_API}/${kb_id}/files/${filename}/parse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formData
+    });
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post('/api/knowledge-bases/:kb_id/search', async (req, res) => {
+  try {
+    const kb_id = req.params.kb_id;
+    const { query, top_k } = req.body;
+    const formData = new URLSearchParams();
+    formData.append('query', query);
+    if (top_k) formData.append('top_k', top_k.toString());
+    const response = await fetch(`${KB_API}/${kb_id}/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formData
+    });
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.delete('/api/knowledge-bases/:kb_id/files/:filename', async (req, res) => {
+  try {
+    const { kb_id, filename } = req.params;
+    const response = await fetch(`${KB_API}/${kb_id}/files/${filename}`, { method: 'DELETE' });
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.delete('/api/knowledge-bases/:kb_id', async (req, res) => {
+  try {
+    const kb_id = req.params.kb_id;
+    const response = await fetch(`${KB_API}/${kb_id}`, { method: 'DELETE' });
+    res.json(await response.json());
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============ 定时任务 API 开始 ============
 
 // 启动服务器
 async function startServer() {
