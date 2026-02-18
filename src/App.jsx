@@ -7,9 +7,7 @@ import KnowledgeBaseManager from './components/KnowledgeBaseManager';
 import Login from './components/Login';
 
 // 使用当前域名，自动适应开发/生产环境
-const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? 'http://localhost:5000/api'
-  : `${window.location.protocol}//${window.location.hostname}:5000/api`;
+const API_BASE = '/api';
 
 // 获取任务ID（兼容 id 和 _id）
 const getTaskId = (task) => task?.id || task?._id;

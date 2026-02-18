@@ -3,9 +3,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 // 使用当前域名，自动适应开发/生产环境
-const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? 'http://localhost:5000/api'
-  : `${window.location.protocol}//${window.location.hostname}:5000/api`;
+const API_BASE = '/api';
 
 // 获取任务ID（兼容 id 和 _id）
 const getTaskId = (task) => task?.id || task?._id;
@@ -158,10 +156,11 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   const [mediaRecorder, setMediaRecorder] = useState(null);
   const messagesEndRef = useRef(null);
   
-  // 检测是否支持语音录制（需要安全上下文：localhost 或 HTTPS）
-  const isVoiceSupported = (window.location.hostname === 'localhost' || 
-                            window.location.hostname === '127.0.0.1' || 
-                            window.location.protocol === 'https:');
+  // 保存当前消息发送时的任务ID，用于过滤不属于当前任务的响应
+  const sentTaskIdRef = useRef(null);
+  
+  // 检测是否支持语音录制 - 始终显示按钮，由点击处理实际权限
+  const isVoiceSupported = true;
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -289,19 +288,20 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
 
   // 语音输入处理函数
   const handleVoiceInput = () => {
-    // 检查浏览器是否支持MediaRecorder API
-    // 注意：通过IP地址访问时，浏览器会限制麦克风权限（安全策略）
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('您的浏览器不支持语音录制，请使用Chrome或Edge浏览器（需在localhost环境下使用）');
+    console.log('Voice input clicked, navigator.mediaDevices:', navigator.mediaDevices);
+    
+    // 检查媒体设备支持
+    if (!navigator.mediaDevices) {
+      alert('语音功能需要在安全环境下使用 (HTTPS 或 localhost)');
       return;
     }
-
+    
     if (isRecording) {
       // 停止录音
       mediaRecorder?.stop();
       setIsRecording(false);
     } else {
-      // 开始录音
+      // 开始录音 - 不做预检查，直接尝试，让浏览器返回具体错误
       navigator.mediaDevices.getUserMedia({ audio: true })
         .then(stream => {
           const chunks = [];
@@ -338,26 +338,48 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   // 处理语音输入
   const processVoiceInput = async (audioBlob) => {
     try {
+      // 显示识别中状态
+      setInput('🔄 语音识别中...');
+
       const formData = new FormData();
       formData.append('audio', audioBlob, 'voice.webm');
 
-      // 调用后端语音识别API
-      const response = await fetch(`${API_BASE}/stt`, {
+      // 调用后端语音识别API (腾讯)
+      const response = await fetch(`${API_BASE}/transcribe`, {
         method: 'POST',
         body: formData
       });
 
       const data = await response.json();
 
-      if (data.success) {
-        // 将识别的文字添加到输入框
-        setInput(prev => prev + data.text);
+      if (data.success && data.taskId) {
+        // 腾讯API需要轮询获取结果
+        let resultText = '';
+        let maxAttempts = 20;
+        
+        for (let i = 0; i < maxAttempts; i++) {
+          await new Promise(r => setTimeout(r, 2000)); // 等待2秒
+          
+          const statusRes = await fetch(`${API_BASE}/transcribe/${data.taskId}`);
+          const statusData = await statusRes.json();
+          
+          if (statusData.status === 2) {
+            resultText = statusData.text;
+            break;
+          } else if (statusData.status === 3) {
+            throw new Error('语音识别失败');
+          }
+        }
+        
+        setInput(resultText || '语音识别超时，请重试');
       } else {
-        alert('语音识别失败: ' + data.error);
+        alert('语音识别失败: ' + (data.error || '未知错误'));
+        setInput('');
       }
     } catch (error) {
       console.error('语音识别错误:', error);
       alert('语音识别失败，请重试');
+      setInput('');
     }
   };
 
@@ -426,6 +448,9 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
     setIsProcessing(true);
     setProcessSteps([]);
     setProcessingComplete(false);
+    
+    // 保存发送时的任务ID，用于过滤响应
+    sentTaskIdRef.current = currentTaskId;
 
     // 添加用户消息到列表
     const userMsgId = Date.now();
@@ -468,6 +493,13 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
               const event = JSON.parse(line.slice(6));
               
               if (event.type === 'process') {
+                // 检查是否还是当前任务
+                const currentTaskId = getTaskId(task);
+                if (currentTaskId !== event.taskId && event.taskId) {
+                  // 不是当前任务，不显示处理步骤
+                  return;
+                }
+                
                 // 更新处理步骤
                 setProcessSteps(prev => {
                   const existing = prev.findIndex(s => s.step === event.step);
@@ -479,6 +511,13 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   return [...prev, event];
                 });
               } else if (event.type === 'message') {
+                // 流式显示 AI 回复 - 检查是否与发送时的任务ID匹配
+                const sentTaskId = sentTaskIdRef.current;
+                if (sentTaskId && event.taskId && sentTaskId !== event.taskId) {
+                  // 不是发送时的任务，不显示消息
+                  return;
+                }
+                
                 // 流式显示 AI 回复
                 const tempMessage = {
                   id: 'temp-ai',
@@ -495,6 +534,14 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   return [...prev, tempMessage];
                 });
               } else if (event.type === 'complete') {
+                // 处理 complete 事件 - 检查是否与发送时的任务ID匹配
+                const sentTaskId = sentTaskIdRef.current;
+                if (sentTaskId && event.activeTaskId && sentTaskId !== event.activeTaskId) {
+                  // 不是发送时的任务，不处理
+                  setProcessingComplete(true);
+                  return;
+                }
+                
                 // 处理 complete 事件
                 let aiResponse = event.response;
                 
