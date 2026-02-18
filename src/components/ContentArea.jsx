@@ -478,6 +478,22 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   }
                   return [...prev, event];
                 });
+              } else if (event.type === 'message') {
+                // 流式显示 AI 回复
+                const tempMessage = {
+                  id: 'temp-ai',
+                  role: 'assistant',
+                  content: event.fullContent || event.content,
+                  isStreaming: true
+                };
+                // 更新最后一条消息或添加新消息
+                setMessages(prev => {
+                  const lastMsg = prev[prev.length - 1];
+                  if (lastMsg && lastMsg.id === 'temp-ai') {
+                    return [...prev.slice(0, -1), tempMessage];
+                  }
+                  return [...prev, tempMessage];
+                });
               } else if (event.type === 'complete') {
                 // 处理 complete 事件
                 let aiResponse = event.response;
@@ -500,13 +516,18 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                 
                 setProcessingComplete(true);
                 
-                // 添加 AI 回复
+                // 添加 AI 回复（替换流式消息）
                 const aiMessage = {
                   id: Date.now() + 1,
                   role: 'assistant',
-                  content: aiResponse || '收到！我已经理解你的需求。'
+                  content: aiResponse || '收到！我已经理解你的需求。',
+                  isStreaming: false
                 };
-                setMessages(prev => [...prev, aiMessage]);
+                setMessages(prev => {
+                  // 移除临时流式消息，添加正式消息
+                  const filtered = prev.filter(m => m.id !== 'temp-ai');
+                  return [...filtered, aiMessage];
+                });
                 
                 // 刷新任务状态
                 if (onTaskStatusChange) {

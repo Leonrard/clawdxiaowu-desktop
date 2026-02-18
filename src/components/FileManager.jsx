@@ -9,6 +9,8 @@ function FileManager({ onBack }) {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState(new Set());
+  const [showBatchBar, setShowBatchBar] = useState(false);
 
   const fetchFiles = async () => {
     try {
@@ -48,6 +50,55 @@ function FileManager({ onBack }) {
       }
     } catch (error) {
       alert('删除失败: ' + error.message);
+    }
+  };
+
+  // 批量删除
+  const handleBatchDelete = async () => {
+    const count = selectedFiles.size;
+    if (!confirm(`确定删除这 ${count} 个文件吗？此操作不可恢复！`)) return;
+    
+    try {
+      const res = await fetch(`${API_BASE}/files/batch-delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filenames: Array.from(selectedFiles) })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSelectedFiles(new Set());
+        setShowBatchBar(false);
+        fetchFiles();
+        alert(`成功删除 ${count} 个文件`);
+      } else {
+        alert(data.message || '部分删除失败');
+        fetchFiles();
+      }
+    } catch (error) {
+      alert('删除失败: ' + error.message);
+    }
+  };
+
+  // 选择/取消选择单个文件
+  const toggleSelect = (filename) => {
+    const newSelected = new Set(selectedFiles);
+    if (newSelected.has(filename)) {
+      newSelected.delete(filename);
+    } else {
+      newSelected.add(filename);
+    }
+    setSelectedFiles(newSelected);
+    setShowBatchBar(newSelected.size > 0);
+  };
+
+  // 全选/取消全选
+  const toggleSelectAll = () => {
+    if (selectedFiles.size === files.length) {
+      setSelectedFiles(new Set());
+      setShowBatchBar(false);
+    } else {
+      setSelectedFiles(new Set(files.map(f => f.name)));
+      setShowBatchBar(files.length > 0);
     }
   };
 
@@ -137,6 +188,44 @@ function FileManager({ onBack }) {
         <div className="header-placeholder"></div>
       </div>
 
+      {/* 批量操作栏 */}
+      {showBatchBar && (
+        <div className="batch-toolbar" style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '12px 16px',
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          borderRadius: '8px',
+          marginBottom: '12px',
+          color: 'white'
+        }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+            <input 
+              type="checkbox" 
+              checked={selectedFiles.size === files.length && files.length > 0}
+              onChange={toggleSelectAll}
+              style={{ width: '18px', height: '18px' }}
+            />
+            <span>已选择 {selectedFiles.size} 个文件</span>
+          </label>
+          <button 
+            onClick={handleBatchDelete}
+            style={{
+              padding: '8px 16px',
+              background: '#ff4757',
+              color: 'white',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              fontSize: '14px'
+            }}
+          >
+            🗑️ 批量删除
+          </button>
+        </div>
+      )}
+
       {/* 上传区域 */}
       <div 
         className={`upload-zone ${dragOver ? 'drag-over' : ''} ${uploading ? 'uploading' : ''}`}
@@ -178,6 +267,14 @@ function FileManager({ onBack }) {
         ) : (
           files.map((file, index) => (
             <div key={index} className="file-item">
+              <div className="file-checkbox" style={{ marginRight: '12px' }}>
+                <input 
+                  type="checkbox" 
+                  checked={selectedFiles.has(file.name)}
+                  onChange={() => toggleSelect(file.name)}
+                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                />
+              </div>
               <div className="file-info">
                 <div className="file-icon">📄</div>
                 <div className="file-details">
@@ -301,7 +398,7 @@ function FileManager({ onBack }) {
           background: var(--bg-card);
           border-radius: 12px;
           overflow: hidden;
-          max-height: calc(100vh - 300px);
+          max-height: calc(100vh - 350px);
           overflow-y: auto;
           -webkit-overflow-scrolling: touch;
         }
@@ -324,13 +421,13 @@ function FileManager({ onBack }) {
             padding: 16px;
           }
           .file-list {
-            max-height: calc(100vh - 200px);
+            max-height: calc(100vh - 250px);
           }
           .file-item {
             padding: 12px;
           }
           .file-name {
-            max-width: 180px;
+            max-width: 150px;
           }
         }
         .empty-icon {
