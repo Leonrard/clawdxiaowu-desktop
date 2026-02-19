@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 
 const API_BASE = '/api';
 
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
+
 function FileManager({ onBack }) {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -12,7 +17,7 @@ function FileManager({ onBack }) {
 
   const fetchFiles = async () => {
     try {
-      const res = await fetch(`${API_BASE}/files`);
+      const res = await fetch(`${API_BASE}/files`, { headers: { ...getAuthHeaders() } });
       const data = await res.json();
       if (data.success) {
         setFiles(data.files);
@@ -28,9 +33,14 @@ function FileManager({ onBack }) {
     fetchFiles();
   }, []);
 
-  const handleDownload = (filename) => {
-    const url = `${API_BASE}/files/download/${encodeURIComponent(filename)}`;
-    window.open(url, '_blank');
+  const handleDownload = async (filename) => {
+    try {
+      const token = localStorage.getItem('authToken');
+      const url = `${API_BASE}/files/download/${encodeURIComponent(filename)}?token=${token}`;
+      window.open(url, '_blank');
+    } catch (error) {
+      alert('下载失败: ' + error.message);
+    }
   };
 
   const handleDelete = async (filename) => {
@@ -38,7 +48,8 @@ function FileManager({ onBack }) {
     
     try {
       const res = await fetch(`${API_BASE}/files/${encodeURIComponent(filename)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: { ...getAuthHeaders() }
       });
       const data = await res.json();
       if (data.success) {
@@ -59,7 +70,7 @@ function FileManager({ onBack }) {
     try {
       const res = await fetch(`${API_BASE}/files/batch-delete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ filenames: Array.from(selectedFiles) })
       });
       const data = await res.json();
@@ -111,6 +122,7 @@ function FileManager({ onBack }) {
     try {
       const res = await fetch(`${API_BASE}/files/upload`, {
         method: 'POST',
+        headers: { ...getAuthHeaders() },
         body: formData
       });
       const data = await res.json();
@@ -141,6 +153,7 @@ function FileManager({ onBack }) {
     try {
       const res = await fetch(`${API_BASE}/files/upload`, {
         method: 'POST',
+        headers: { ...getAuthHeaders() },
         body: formData
       });
       const data = await res.json();
