@@ -290,92 +290,6 @@ function App() {
           </button>
         </div>
         
-        {/* 用户信息区域 */}
-        <div className="user-profile-section">
-          <div 
-            className="user-profile-trigger"
-            onClick={() => setShowUserMenu(!showUserMenu)}
-          >
-            <div className="user-avatar">
-              {username ? username.charAt(0).toUpperCase() : '?'}
-            </div>
-            <div className="user-info">
-              <span className="user-name">{username || '未设置'}</span>
-              <span className="user-role">{isAdmin ? '管理员' : '用户'}</span>
-            </div>
-            <span className="dropdown-arrow">{showUserMenu ? '▲' : '▼'}</span>
-          </div>
-          
-          {showUserMenu && (
-            <div className="user-dropdown">
-              {editingUsername ? (
-                <div className="user-edit-name">
-                  <input
-                    type="text"
-                    value={newUsername}
-                    onChange={(e) => setNewUsername(e.target.value)}
-                    placeholder="输入新用户名"
-                    autoFocus
-                  />
-                  <div className="edit-actions">
-                    <button 
-                      onClick={async () => {
-                        if (newUsername.trim()) {
-                          try {
-                            const res = await fetch(`${API_BASE}/users/profile`, {
-                              method: 'PUT',
-                              headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-                              body: JSON.stringify({ username: newUsername.trim() })
-                            });
-                            const data = await res.json();
-                            if (data.success) {
-                              setUsername(newUsername.trim());
-                              localStorage.setItem('username', newUsername.trim());
-                            }
-                          } catch (e) {
-                            console.error('更新用户名失败:', e);
-                          }
-                        }
-                        setEditingUsername(false);
-                      }}
-                    >✓</button>
-                    <button onClick={() => setEditingUsername(false)}>✕</button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div 
-                    className="dropdown-item"
-                    onClick={() => {
-                      setNewUsername(username);
-                      setEditingUsername(true);
-                    }}
-                  >
-                    ✏️ 修改昵称
-                  </div>
-                  {isAdmin && (
-                    <div 
-                      className="dropdown-item"
-                      onClick={() => {
-                        setShowUserMenu(false);
-                        setCurrentView('admin');
-                      }}
-                    >
-                      👥 用户管理
-                    </div>
-                  )}
-                </>
-              )}
-              <div 
-                className="dropdown-item danger"
-                onClick={handleLogout}
-              >
-                🚪 退出登录
-              </div>
-            </div>
-          )}
-        </div>
-        
         <div className="task-list" style={{ display: currentView === 'chat' ? 'block' : 'none' }}>
           <div className="task-group">
             <div className="task-group-title">进行中</div>
@@ -570,6 +484,62 @@ function App() {
       
       {/* 主内容区 */}
       <div className="main-content">
+        {/* 顶部用户栏 */}
+        <div className="top-user-bar">
+          <div 
+            className="top-user-trigger"
+            onClick={() => setShowUserMenu(!showUserMenu)}
+          >
+            <div className="user-avatar-small">
+              {username ? username.charAt(0).toUpperCase() : '?'}
+            </div>
+            <span className="top-username">{username || '未设置'}</span>
+          </div>
+          
+          {showUserMenu && (
+            <div className="top-user-dropdown">
+              <div className="dropdown-header">
+                <div className="user-avatar">
+                  {username ? username.charAt(0).toUpperCase() : '?'}
+                </div>
+                <div className="dropdown-user-info">
+                  <div className="user-name">{username || '未设置'}</div>
+                  <div className="user-role">{isAdmin ? '管理员' : '用户'}</div>
+                </div>
+              </div>
+              <div className="dropdown-divider"></div>
+              
+              {isAdmin && (
+                <div 
+                  className="dropdown-item"
+                  onClick={() => {
+                    setShowUserMenu(false);
+                    setCurrentView('admin');
+                  }}
+                >
+                  👥 用户审核
+                </div>
+              )}
+              
+              <div 
+                className="dropdown-item"
+                onClick={() => {
+                  setNewUsername(username);
+                  setEditingUsername(true);
+                }}
+              >
+                ✏️ 修改昵称
+              </div>
+              <div 
+                className="dropdown-item danger"
+                onClick={handleLogout}
+              >
+                🚪 退出登录
+              </div>
+            </div>
+          )}
+        </div>
+        
         {currentView === 'chat' ? (
           <ContentArea 
             task={currentTask} 
