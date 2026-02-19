@@ -4,6 +4,7 @@ import SkillsManager from './components/SkillsManager';
 import FileManager from './components/FileManager';
 import RemindersPage from './components/RemindersPage';
 import KnowledgeBaseManager from './components/KnowledgeBaseManager';
+import AdminPanel from './components/AdminPanel';
 import Login from './components/Login';
 
 // 使用当前域名，自动适应开发/生产环境
@@ -455,6 +456,35 @@ function App() {
           </button>
         </div>
 
+        {/* 管理员入口 - 仅管理员可见 */}
+        {isAdmin && (
+          <div style={{ 
+            padding: '12px', 
+            borderTop: '1px solid var(--border)',
+            display: currentView === 'chat' ? 'block' : 'none'
+          }}>
+            <button
+              onClick={() => setCurrentView('admin')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '12px',
+                background: currentView === 'admin' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+                border: currentView === 'admin' ? '1px solid var(--primary)' : '1px solid transparent',
+                borderRadius: '8px',
+                color: currentView === 'admin' ? 'var(--primary)' : 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '14px'
+              }}
+            >
+              <span>👥</span>
+              <span>用户审核</span>
+            </button>
+          </div>
+        )}
+
         {/* 文件管理器入口 */}
         <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
           <button
@@ -542,6 +572,8 @@ function App() {
           <RemindersPage onBack={() => setCurrentView('chat')} onRefresh={fetchUnreadCount} />
         ) : currentView === 'knowledge' ? (
           <KnowledgeBaseManager onBack={() => setCurrentView('chat')} />
+        ) : currentView === 'admin' ? (
+          <AdminPanel onBack={() => setCurrentView('chat')} />
         ) : (
           <FileManager onBack={() => setCurrentView('chat')} />
         )}

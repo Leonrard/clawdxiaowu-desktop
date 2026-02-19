@@ -2103,3 +2103,122 @@ body {
   padding: 3px 8px;
   border-radius: 4px;
 }
+
+/* 管理员面板 */
+.admin-panel {
+  padding: 20px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.admin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.admin-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.back-btn {
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.back-btn:hover {
+  background: var(--hover-bg);
+}
+
+.pending-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pending-user-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.pending-user-card .user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pending-user-card .user-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.pending-user-card .user-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.pending-user-card .user-name {
+  font-weight: 500;
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+.pending-user-card .user-date {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.pending-user-card .user-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pending-user-card .approve-btn {
+  padding: 8px 16px;
+  background: #22c55e;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.pending-user-card .approve-btn:hover {
+  background: #16a34a;
+}
+
+.pending-user-card .reject-btn {
+  padding: 8px 16px;
+  background: #ef4444;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.pending-user-card .reject-btn:hover {
+  background: #dc2626;
+}
