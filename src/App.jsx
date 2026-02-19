@@ -550,8 +550,7 @@ function App() {
       </aside>
       
       {/* 主内容区 */}
-        </div>
-        
+      <div className="main-content">
         {currentView === 'chat' ? (
           <ContentArea 
             task={currentTask} 
