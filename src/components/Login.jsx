@@ -73,6 +73,7 @@ function Login({ onLogin }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [focused, setFocused] = useState(null);
+  const [isRegister, setIsRegister] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -81,8 +82,9 @@ function Login({ onLogin }) {
     
     try {
       const API_BASE = '/api';
+      const endpoint = isRegister ? '/auth/register' : '/auth/login';
       
-      const res = await fetch(`${API_BASE}/login`, {
+      const res = await fetch(`${API_BASE}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
@@ -91,12 +93,32 @@ function Login({ onLogin }) {
       const data = await res.json();
       
       if (data.success) {
-        // 保存 token
-        localStorage.setItem('authToken', data.token);
-        localStorage.setItem('username', username);
-        onLogin(username);
+        if (isRegister) {
+          // 注册成功后自动登录
+          setError('');
+          setIsRegister(false);
+          // 尝试登录
+          const loginRes = await fetch(`${API_BASE}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          const loginData = await loginRes.json();
+          if (loginData.success) {
+            localStorage.setItem('authToken', loginData.token);
+            localStorage.setItem('username', username);
+            onLogin(username, loginData.user.isAdmin);
+          } else {
+            setError(loginData.error || '注册成功但登录失败');
+          }
+        } else {
+          // 保存 token
+          localStorage.setItem('authToken', data.token);
+          localStorage.setItem('username', username);
+          onLogin(username, data.user.isAdmin);
+        }
       } else {
-        setError(data.message || '登录失败');
+        setError(data.error || data.message || (isRegister ? '注册失败' : '登录失败'));
       }
     } catch (err) {
       setError('连接失败，请检查后端服务');
@@ -151,9 +173,22 @@ function Login({ onLogin }) {
           {error && <div className="error-message">{error}</div>}
           
           <button type="submit" className="login-btn" disabled={loading}>
-            {loading ? '登录中...' : '登 录'}
+            {loading ? (isRegister ? '注册中...' : '登录中...') : (isRegister ? '注 册' : '登 录')}
           </button>
         </form>
+        
+        <div className="login-toggle">
+          <button 
+            type="button" 
+            className="toggle-btn"
+            onClick={() => {
+              setIsRegister(!isRegister);
+              setError('');
+            }}
+          >
+            {isRegister ? '已有账号？立即登录' : '没有账号？立即注册'}
+          </button>
+        </div>
         
         <div className="login-footer">
           <p>🔒 登录后即可使用 AI 助手</p>
@@ -383,6 +418,27 @@ function Login({ onLogin }) {
         .login-btn:disabled {
           opacity: 0.6;
           cursor: not-allowed;
+        }
+        
+        .login-toggle {
+          margin-top: 20px;
+          text-align: center;
+        }
+        
+        .toggle-btn {
+          background: none;
+          border: none;
+          color: rgba(255, 255, 255, 0.7);
+          font-size: 14px;
+          cursor: pointer;
+          padding: 8px 16px;
+          border-radius: 8px;
+          transition: all 0.3s ease;
+        }
+        
+        .toggle-btn:hover {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.1);
         }
         
         .login-footer {

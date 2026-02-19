@@ -9,6 +9,12 @@ import Login from './components/Login';
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = '/api';
 
+// 获取带认证的请求头
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
+
 // 获取任务ID（兼容 id 和 _id）
 const getTaskId = (task) => task?.id || task?._id;
 
@@ -16,19 +22,28 @@ function App() {
   // 所有状态必须在组件顶部定义
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [username, setUsername] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [currentTask, setCurrentTask] = useState(null);
+  // 从localStorage恢复上次选中的任务
+  const [currentTask, setCurrentTask] = useState(() => {
+    const saved = localStorage.getItem('lastTaskId');
+    return saved ? { id: saved } : null;
+  });
   const [tasks, setTasks] = useState([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [currentView, setCurrentView] = useState('chat');
   const [editingTask, setEditingTask] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [newUsername, setNewUsername] = useState('');
 
   // 处理登录
-  const handleLogin = useCallback((user) => {
+  const handleLogin = useCallback((user, admin = false) => {
     setIsLoggedIn(true);
     setUsername(user);
+    setIsAdmin(admin);
   }, []);
 
   // 处理登出
@@ -37,6 +52,7 @@ function App() {
     localStorage.removeItem('username');
     setIsLoggedIn(false);
     setUsername('');
+    setIsAdmin(false);
   }, []);
 
   // 检查登录状态
@@ -49,13 +65,13 @@ function App() {
       }
 
       try {
-        const res = await fetch(`${API_BASE}/auth-check`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+        const res = await fetch(`${API_BASE}/auth/me`, {
+          headers: { ...getAuthHeaders() }
         });
         const data = await res.json();
         if (data.success) {
           setIsLoggedIn(true);
-          setUsername(data.username || localStorage.getItem('username') || '');
+          setUsername(data.user.username || localStorage.getItem('username') || '');
         }
       } catch (err) {
         console.error('验证登录状态失败:', err);
@@ -70,7 +86,9 @@ function App() {
   // 获取未读提醒数量
   const fetchUnreadCount = async () => {
     try {
-      const res = await fetch(`${API_BASE}/reminders`);
+      const res = await fetch(`${API_BASE}/reminders`, {
+        headers: { ...getAuthHeaders() }
+      });
       const data = await res.json();
       if (data.success) {
         setUnreadCount(data.unreadCount);
@@ -92,15 +110,22 @@ function App() {
   // 获取任务列表 - 修复无限循环问题
   const fetchTasks = useCallback(async (keepCurrentTask = true) => {
     try {
-      const res = await fetch(`${API_BASE}/tasks`);
+      const res = await fetch(`${API_BASE}/tasks`, {
+        headers: { ...getAuthHeaders() }
+      });
       const data = await res.json();
       if (data.success) {
-        // 如果需要保持当前选中的任务，只更新任务列表
-        if (keepCurrentTask && currentTask) {
-          setTasks(data.tasks);
-        } else {
-          setTasks(data.tasks);
-          // 不在这里更新 currentTask，避免循环
+        setTasks(data.tasks);
+        
+        // 如果没有当前选中的任务，尝试恢复上次选中的任务
+        if (!currentTask) {
+          const savedTaskId = localStorage.getItem('lastTaskId');
+          if (savedTaskId) {
+            const savedTask = data.tasks.find(t => getTaskId(t) === savedTaskId);
+            if (savedTask) {
+              setCurrentTask(savedTask);
+            }
+          }
         }
       }
     } catch (error) {
@@ -118,6 +143,11 @@ function App() {
 
   const handleSelectTask = (task) => {
     setCurrentTask(task);
+    // 保存选中的任务ID到localStorage
+    const taskId = getTaskId(task);
+    if (taskId) {
+      localStorage.setItem('lastTaskId', taskId);
+    }
     setIsMobileMenuOpen(false);
   };
 
@@ -125,7 +155,10 @@ function App() {
     try {
       const res = await fetch(`${API_BASE}/tasks`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({ title: '新任务' })
       });
       const data = await res.json();
@@ -153,7 +186,10 @@ function App() {
     try {
       const res = await fetch(`${API_BASE}/tasks/${taskId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({ title: newTitle })
       });
       const data = await res.json();
@@ -179,7 +215,8 @@ function App() {
     
     try {
       const res = await fetch(`${API_BASE}/tasks/${taskId}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: { ...getAuthHeaders() }
       });
       const data = await res.json();
       if (data.success) {
@@ -250,6 +287,79 @@ function App() {
             <span>{currentView === 'skills' ? '💬' : '➕'}</span>
             <span>{currentView === 'skills' ? '返回对话' : '新建任务'}</span>
           </button>
+        </div>
+        
+        {/* 用户信息区域 */}
+        <div className="user-profile-section">
+          <div 
+            className="user-profile-trigger"
+            onClick={() => setShowUserMenu(!showUserMenu)}
+          >
+            <div className="user-avatar">
+              {username ? username.charAt(0).toUpperCase() : '?'}
+            </div>
+            <div className="user-info">
+              <span className="user-name">{username || '未设置'}</span>
+              <span className="user-role">{isAdmin ? '管理员' : '用户'}</span>
+            </div>
+            <span className="dropdown-arrow">{showUserMenu ? '▲' : '▼'}</span>
+          </div>
+          
+          {showUserMenu && (
+            <div className="user-dropdown">
+              {editingUsername ? (
+                <div className="user-edit-name">
+                  <input
+                    type="text"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    placeholder="输入新用户名"
+                    autoFocus
+                  />
+                  <div className="edit-actions">
+                    <button 
+                      onClick={async () => {
+                        if (newUsername.trim()) {
+                          try {
+                            const res = await fetch(`${API_BASE}/users/profile`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                              body: JSON.stringify({ username: newUsername.trim() })
+                            });
+                            const data = await res.json();
+                            if (data.success) {
+                              setUsername(newUsername.trim());
+                              localStorage.setItem('username', newUsername.trim());
+                            }
+                          } catch (e) {
+                            console.error('更新用户名失败:', e);
+                          }
+                        }
+                        setEditingUsername(false);
+                      }}
+                    >✓</button>
+                    <button onClick={() => setEditingUsername(false)}>✕</button>
+                  </div>
+                </div>
+              ) : (
+                <div 
+                  className="dropdown-item"
+                  onClick={() => {
+                    setNewUsername(username);
+                    setEditingUsername(true);
+                  }}
+                >
+                  ✏️ 修改昵称
+                </div>
+              )}
+              <div 
+                className="dropdown-item danger"
+                onClick={handleLogout}
+              >
+                🚪 退出登录
+              </div>
+            </div>
+          )}
         </div>
         
         <div className="task-list" style={{ display: currentView === 'chat' ? 'block' : 'none' }}>

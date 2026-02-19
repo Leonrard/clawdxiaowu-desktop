@@ -5,6 +5,12 @@ import remarkGfm from 'remark-gfm';
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = '/api';
 
+// 获取认证头
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
+
 // 获取任务ID（兼容 id 和 _id）
 const getTaskId = (task) => task?.id || task?._id;
 
@@ -178,7 +184,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
       setMessages([]);
       setIsTyping(true);
       
-      fetch(`${API_BASE}/tasks/${taskId}/messages`)
+      fetch(`${API_BASE}/tasks/${taskId}/messages`, { headers: { ...getAuthHeaders() } })
         .then(res => res.json())
         .then(data => {
           if (data.success && data.messages.length > 0) {
@@ -212,7 +218,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
     if (!taskId) return;
     
     try {
-      const res = await fetch(`${API_BASE}/tasks/${taskId}/messages`);
+      const res = await fetch(`${API_BASE}/tasks/${taskId}/messages`, { headers: { ...getAuthHeaders() } });
       const data = await res.json();
       if (data.success && data.messages.length > 0) {
         setMessages(data.messages);

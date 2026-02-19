@@ -1,6 +1,13 @@
 import { useState, useEffect } from 'react';
 
-const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:3000' : `http://${window.location.hostname}:3000`;
+// 使用后端代理API（通过nginx/https）
+const API_BASE = '/api';
+
+// 获取带认证的请求头
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
 
 export default function KnowledgeBaseManager({ onBack }) {
   const [knowledgeBases, setKnowledgeBases] = useState([]);
@@ -21,7 +28,9 @@ export default function KnowledgeBaseManager({ onBack }) {
 
   const fetchKnowledgeBases = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/knowledge-bases`);
+      const res = await fetch(`${API_BASE}/knowledge-bases`, {
+        headers: { ...getAuthHeaders() }
+      });
       const data = await res.json();
       if (data.success) {
         setKnowledgeBases(data.data);
@@ -36,9 +45,12 @@ export default function KnowledgeBaseManager({ onBack }) {
     
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/knowledge-bases`, {
+      const res = await fetch(`${API_BASE}/knowledge-bases`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({ kb_id: newKBId, name: newKBName })
       });
       const data = await res.json();
@@ -60,7 +72,10 @@ export default function KnowledgeBaseManager({ onBack }) {
     if (!confirm('确定要删除这个知识库吗？')) return;
     
     try {
-      const res = await fetch(`${API_BASE}/api/knowledge-bases/${kb_id}`, { method: 'DELETE' });
+      const res = await fetch(`${API_BASE}/knowledge-bases/${kb_id}`, { 
+        method: 'DELETE',
+        headers: { ...getAuthHeaders() }
+      });
       const data = await res.json();
       if (data.success) {
         if (selectedKB === kb_id) setSelectedKB(null);
@@ -123,7 +138,7 @@ export default function KnowledgeBaseManager({ onBack }) {
       alert('上传失败，请检查网络');
     };
     
-    xhr.open('POST', `${API_BASE}/api/knowledge-bases/${selectedKB}/files`);
+    xhr.open('POST', `${API_BASE}/knowledge-bases/${selectedKB}/files`);
     xhr.send(formData);
   };
 
@@ -138,7 +153,7 @@ export default function KnowledgeBaseManager({ onBack }) {
       formData.append('chunk_size', chunkSize);
       formData.append('chunk_overlap', chunkOverlap);
       
-      const res = await fetch(`${API_BASE}/api/knowledge-bases/${kb_id}/files/${filename}/parse`, {
+      const res = await fetch(`${API_BASE}/knowledge-bases/${kb_id}/files/${filename}/parse`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: formData
@@ -164,7 +179,7 @@ export default function KnowledgeBaseManager({ onBack }) {
       formData.append('query', searchQuery);
       formData.append('top_k', '5');
       
-      const res = await fetch(`${API_BASE}/api/knowledge-bases/${selectedKB}/search`, {
+      const res = await fetch(`${API_BASE}/knowledge-bases/${selectedKB}/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: formData
@@ -183,7 +198,7 @@ export default function KnowledgeBaseManager({ onBack }) {
     if (!confirm(`确定要删除文件 "${filename}" 吗？`)) return;
     
     try {
-      const res = await fetch(`${API_BASE}/api/knowledge-bases/${kb_id}/files/${filename}`, {
+      const res = await fetch(`${API_BASE}/knowledge-bases/${kb_id}/files/${filename}`, {
         method: 'DELETE'
       });
       const data = await res.json();
@@ -199,7 +214,7 @@ export default function KnowledgeBaseManager({ onBack }) {
 
   const handlePreviewFile = async (kb_id, filename) => {
     try {
-      const res = await fetch(`${API_BASE}/api/knowledge-bases/${kb_id}/files/${filename}/preview`);
+      const res = await fetch(`${API_BASE}/knowledge-bases/${kb_id}/files/${filename}/preview`);
       const data = await res.json();
       if (data.success) {
         const previewWindow = window.open('', '_blank', 'width=800,height=600');
@@ -223,14 +238,14 @@ export default function KnowledgeBaseManager({ onBack }) {
 
   const handleViewChunks = async (kb_id, filename) => {
     try {
-      const res = await fetch(`${API_BASE}/api/knowledge-bases/${kb_id}/search?query=` + encodeURIComponent('查看所有分块'), {
+      const res = await fetch(`${API_BASE}/knowledge-bases/${kb_id}/search?query=` + encodeURIComponent('查看所有分块'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       });
       const data = await res.json();
       
       // 获取所有分块（通过搜索一个常见词来获取）
-      const searchRes = await fetch(`${API_BASE}/api/knowledge-bases/${kb_id}/search`, {
+      const searchRes = await fetch(`${API_BASE}/knowledge-bases/${kb_id}/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ query: filename.split('.')[0], top_k: '100' })

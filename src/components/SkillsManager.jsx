@@ -2,6 +2,17 @@ import React, { useState, useEffect, useRef } from 'react';
 
 const API_BASE = '/api';
 
+// 获取带认证的请求头
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
+
+// 检查是否为管理员
+const isAdmin = () => {
+  return localStorage.getItem('username') === 'clawdleo';
+};
+
 function SkillsManager() {
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +57,7 @@ function SkillsManager() {
     try {
       const res = await fetch(API_BASE + "/skills/install", {
         method: "POST",
+        headers: { ...getAuthHeaders() },
         body: formData
       });
       const data = await res.json();
@@ -71,7 +83,8 @@ function SkillsManager() {
 
     try {
       const res = await fetch(API_BASE + "/skills/" + skillName, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: { ...getAuthHeaders() }
       });
       const data = await res.json();
       

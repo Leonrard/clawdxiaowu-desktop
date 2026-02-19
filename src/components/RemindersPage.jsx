@@ -2,6 +2,12 @@ import React, { useState, useEffect } from 'react';
 
 const API_BASE = '/api';
 
+// 获取带认证的请求头
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('authToken');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
+
 function RemindersPage({ onBack, onRefresh }) {
   const [reminders, setReminders] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -16,7 +22,9 @@ function RemindersPage({ onBack, onRefresh }) {
 
   const fetchReminders = async () => {
     try {
-      const res = await fetch(`${API_BASE}/reminders`);
+      const res = await fetch(`${API_BASE}/reminders`, {
+        headers: { ...getAuthHeaders() }
+      });
       const data = await res.json();
       if (data.success) {
         setReminders(data.reminders);
@@ -60,7 +68,10 @@ function RemindersPage({ onBack, onRefresh }) {
       // 更新提醒内容
       await fetch(`${API_BASE}/reminders/${id}/update-result`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({ taskResult: weatherResult })
       });
       
@@ -73,7 +84,10 @@ function RemindersPage({ onBack, onRefresh }) {
 
   const markAsRead = async (id) => {
     try {
-      await fetch(`${API_BASE}/reminders/${id}/read`, { method: 'PUT' });
+      await fetch(`${API_BASE}/reminders/${id}/read`, { 
+        method: 'PUT',
+        headers: { ...getAuthHeaders() }
+      });
       setReminders(reminders.map(r => 
         r._id === id ? { ...r, read: true } : r
       ));
@@ -85,7 +99,10 @@ function RemindersPage({ onBack, onRefresh }) {
 
   const markAllRead = async () => {
     try {
-      await fetch(`${API_BASE}/reminders/read-all`, { method: 'PUT' });
+      await fetch(`${API_BASE}/reminders/read-all`, { 
+        method: 'PUT',
+        headers: { ...getAuthHeaders() }
+      });
       setReminders(reminders.map(r => ({ ...r, read: true })));
       setUnreadCount(0);
     } catch (error) {
@@ -95,7 +112,10 @@ function RemindersPage({ onBack, onRefresh }) {
 
   const deleteReminder = async (id) => {
     try {
-      await fetch(`${API_BASE}/reminders/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/reminders/${id}`, { 
+        method: 'DELETE',
+        headers: { ...getAuthHeaders() }
+      });
       const wasUnread = reminders.find(r => r._id === id && !r.read);
       setReminders(reminders.filter(r => r._id !== id));
       if (wasUnread) {
