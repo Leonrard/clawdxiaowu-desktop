@@ -343,15 +343,28 @@ function App() {
                   </div>
                 </div>
               ) : (
-                <div 
-                  className="dropdown-item"
-                  onClick={() => {
-                    setNewUsername(username);
-                    setEditingUsername(true);
-                  }}
-                >
-                  ✏️ 修改昵称
-                </div>
+                <>
+                  <div 
+                    className="dropdown-item"
+                    onClick={() => {
+                      setNewUsername(username);
+                      setEditingUsername(true);
+                    }}
+                  >
+                    ✏️ 修改昵称
+                  </div>
+                  {isAdmin && (
+                    <div 
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        setCurrentView('admin');
+                      }}
+                    >
+                      👥 用户管理
+                    </div>
+                  )}
+                </>
               )}
               <div 
                 className="dropdown-item danger"
