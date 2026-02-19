@@ -268,6 +268,73 @@ function App() {
   // 主界面
   return (
     <div className="app-container">
+      {/* 右上角用户栏 */}
+      <div className="fixed-top-user-bar">
+        <div 
+          className="top-user-trigger"
+          onClick={() => setShowUserMenu(!showUserMenu)}
+        >
+          <div className="user-avatar-small">
+            {username ? username.charAt(0).toUpperCase() : '?'}
+          </div>
+          <span className="top-username">{username || '未设置'}</span>
+        </div>
+        
+        {showUserMenu && (
+          <div className="top-user-dropdown">
+            <div className="dropdown-header">
+              <div className="user-avatar">
+                {username ? username.charAt(0).toUpperCase() : '?'}
+              </div>
+              <div className="dropdown-user-info">
+                <div className="user-name">{username || '未设置'}</div>
+                <div className="user-role">{isAdmin ? '管理员' : '用户'}</div>
+              </div>
+            </div>
+            <div className="dropdown-divider"></div>
+            
+            <div 
+              className="dropdown-item"
+              onClick={() => {
+                setShowUserMenu(false);
+                setCurrentView('reminders');
+              }}
+            >
+              🔔 消息提醒
+              {unreadCount > 0 && <span className="menu-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            </div>
+            
+            {isAdmin && (
+              <div 
+                className="dropdown-item"
+                onClick={() => {
+                  setShowUserMenu(false);
+                  setCurrentView('admin');
+                }}
+              >
+                👥 用户审核
+              </div>
+            )}
+            
+            <div 
+              className="dropdown-item"
+              onClick={() => {
+                setNewUsername(username);
+                setEditingUsername(true);
+              }}
+            >
+              ✏️ 修改昵称
+            </div>
+            <div 
+              className="dropdown-item danger"
+              onClick={handleLogout}
+            >
+              🚪 退出登录
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* 桌面端侧边栏 */}
       <aside className="sidebar desktop-sidebar">
         <div className="sidebar-header">
@@ -483,61 +550,6 @@ function App() {
       </aside>
       
       {/* 主内容区 */}
-      <div className="main-content">
-        {/* 顶部用户栏 */}
-        <div className="top-user-bar">
-          <div 
-            className="top-user-trigger"
-            onClick={() => setShowUserMenu(!showUserMenu)}
-          >
-            <div className="user-avatar-small">
-              {username ? username.charAt(0).toUpperCase() : '?'}
-            </div>
-            <span className="top-username">{username || '未设置'}</span>
-          </div>
-          
-          {showUserMenu && (
-            <div className="top-user-dropdown">
-              <div className="dropdown-header">
-                <div className="user-avatar">
-                  {username ? username.charAt(0).toUpperCase() : '?'}
-                </div>
-                <div className="dropdown-user-info">
-                  <div className="user-name">{username || '未设置'}</div>
-                  <div className="user-role">{isAdmin ? '管理员' : '用户'}</div>
-                </div>
-              </div>
-              <div className="dropdown-divider"></div>
-              
-              {isAdmin && (
-                <div 
-                  className="dropdown-item"
-                  onClick={() => {
-                    setShowUserMenu(false);
-                    setCurrentView('admin');
-                  }}
-                >
-                  👥 用户审核
-                </div>
-              )}
-              
-              <div 
-                className="dropdown-item"
-                onClick={() => {
-                  setNewUsername(username);
-                  setEditingUsername(true);
-                }}
-              >
-                ✏️ 修改昵称
-              </div>
-              <div 
-                className="dropdown-item danger"
-                onClick={handleLogout}
-              >
-                🚪 退出登录
-              </div>
-            </div>
-          )}
         </div>
         
         {currentView === 'chat' ? (
@@ -562,21 +574,6 @@ function App() {
         )}
       </div>
       
-      {/* 提醒按钮 - 固定在右上角（非消息提醒页面时显示） */}
-      {currentView !== 'reminders' && (
-        <button 
-          className="content-action-btn reminder-btn"
-          onClick={() => handleViewChange('reminders')}
-          title="消息提醒"
-        >
-          <span>🔔</span>
-          {unreadCount > 0 && (
-            <span className="unread-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-          )}
-        </button>
-      )}
-      
-      {/* 移动端菜单按钮（非消息提醒/技能/文件页面时显示） */}
       {currentView === 'chat' && (
         <button 
           className="mobile-menu-toggle"

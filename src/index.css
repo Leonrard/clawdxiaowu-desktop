@@ -2404,12 +2404,12 @@ body {
   background: #dc2626;
 }
 
-/* 顶部用户栏 */
-.top-user-bar {
-  position: absolute;
+/* 固定在右上角的用户栏 */
+.fixed-top-user-bar {
+  position: fixed;
   top: 12px;
   right: 12px;
-  z-index: 100;
+  z-index: 1000;
 }
 
 .top-user-trigger {
@@ -2515,4 +2515,15 @@ body {
 
 .top-user-dropdown .dropdown-item.danger {
   color: #ef4444;
+}
+
+.menu-badge {
+  margin-left: auto;
+  background: #ef4444;
+  color: white;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  min-width: 18px;
+  text-align: center;
 }
