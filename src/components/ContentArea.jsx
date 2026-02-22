@@ -657,39 +657,11 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
         ))}
         
         {/* 处理过程显示 */}
-        {isProcessing && (
+        {isProcessing && processSteps.length > 0 && (
           <div className="message assistant">
             <div className="message-avatar">⚙️</div>
             <div className="message-content">
-              <div className="process-container">
-                {processSteps.map((step, index) => (
-                  <div key={index} className={`process-step step-${step.step}`}>
-                    <div className="step-header">
-                      <span className={`step-icon ${step.progress === 100 ? 'completed' : ''}`}>
-                        {step.step === 'start' && '🚀'}
-                        {step.step === 'images' && '🖼️'}
-                        {step.step === 'parsing' && '📄'}
-                        {step.step === 'thinking' && '🧠'}
-                        {step.step === 'tools' && '🔧'}
-                        {step.step === 'skills' && '🛠️'}
-                        {step.step === 'complete' && '✅'}
-                      </span>
-                      <span className="step-title">{step.detail}</span>
-                      {step.progress !== null && (
-                        <span className="step-progress">{step.progress}%</span>
-                      )}
-                    </div>
-                    {step.progress !== null && (
-                      <div className="progress-bar">
-                        <div 
-                          className="progress-fill" 
-                          style={{ width: `${step.progress}%` }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+              {processSteps[processSteps.length - 1].detail}
             </div>
           </div>
         )}
