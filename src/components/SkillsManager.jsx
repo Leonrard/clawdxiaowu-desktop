@@ -13,7 +13,7 @@ const isAdmin = () => {
   return localStorage.getItem('username') === 'clawdleo';
 };
 
-function SkillsManager() {
+function SkillsManager({ onBack }) {
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -120,10 +120,25 @@ function SkillsManager() {
             justifyContent: "space-between", 
             alignItems: "center",
             maxWidth: "1000px",
-            margin: "0 auto"
+            margin: "0 auto",
+            gap: "12px"
           }
         },
-          React.createElement("h2", { style: { margin: 0, fontSize: "20px" } }, "技能管理"),
+          React.createElement("div", { style: { display: "flex", alignItems: "center", gap: "12px" } },
+            onBack && React.createElement("button", {
+              onClick: onBack,
+              style: {
+                padding: "8px 12px",
+                background: "var(--bg-hover)",
+                border: "1px solid var(--border)",
+                borderRadius: "6px",
+                color: "var(--text-primary)",
+                cursor: "pointer",
+                fontSize: "14px"
+              }
+            }, "← 返回"),
+            React.createElement("h2", { style: { margin: 0, fontSize: "20px" } }, "技能管理")
+          ),
           React.createElement("label", {
             style: {
               display: "flex",

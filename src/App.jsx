@@ -561,7 +561,7 @@ function App() {
             }}
           />
         ) : currentView === 'skills' ? (
-          <SkillsManager />
+          <SkillsManager onBack={() => setCurrentView('chat')} />
         ) : currentView === 'reminders' ? (
           <RemindersPage onBack={() => setCurrentView('chat')} onRefresh={fetchUnreadCount} />
         ) : currentView === 'knowledge' ? (
