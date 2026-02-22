@@ -299,7 +299,9 @@ function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
 
   const fetchTasks = async () => {
     try {
-      const res = await fetch(`${API_BASE}/cron-tasks`);
+      const res = await fetch(`${API_BASE}/cron-tasks`, {
+        headers: { ...getAuthHeaders() }
+      });
       const data = await res.json();
       if (data.success) {
         setTasks(data.tasks);
