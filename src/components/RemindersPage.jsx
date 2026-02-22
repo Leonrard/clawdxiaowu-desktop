@@ -320,7 +320,10 @@ function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
     try {
       const res = await fetch(`${API_BASE}/cron-tasks`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify(newTask)
       });
       const data = await res.json();
@@ -339,7 +342,10 @@ function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
     if (!confirm('确定删除该定时任务？')) return;
     
     try {
-      await fetch(`${API_BASE}/cron-tasks/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/cron-tasks/${id}`, { 
+        method: 'DELETE',
+        headers: { ...getAuthHeaders() }
+      });
       setTasks(tasks.filter(t => t.id !== id));
     } catch (error) {
       console.error('删除任务失败:', error);
