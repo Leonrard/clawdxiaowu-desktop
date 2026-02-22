@@ -704,14 +704,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           </div>
         )}
         
-        {!isProcessing && !processingComplete && isTyping && (
-          <div className="message assistant">
-            <div className="message-avatar">🤖</div>
-            <div className="message-content">
-              <p>正在思考...</p>
-            </div>
-          </div>
-        )}
+        {/* 移除单独的"正在思考"提示，因为处理步骤中已有显示 */}
         <div ref={messagesEndRef} />
       </div>
 
