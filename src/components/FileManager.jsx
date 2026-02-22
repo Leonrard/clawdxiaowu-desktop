@@ -35,8 +35,8 @@ function FileManager({ onBack }) {
 
   const handleDownload = async (filename) => {
     try {
-      const token = localStorage.getItem('authToken');
-      const url = `${API_BASE}/files/download/${encodeURIComponent(filename)}?token=${token}`;
+      // 使用公开下载链接，不需要认证
+      const url = `${API_BASE}/public/download/${encodeURIComponent(filename)}`;
       window.open(url, '_blank');
     } catch (error) {
       alert('下载失败: ' + error.message);
