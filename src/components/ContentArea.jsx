@@ -270,6 +270,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
 
         const uploadRes = await fetch(`${API_BASE}/upload`, {
           method: 'POST',
+          headers: { ...getAuthHeaders() },
           body: formData
         });
 
@@ -358,6 +359,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
       // 调用后端语音识别API (腾讯)
       const response = await fetch(`${API_BASE}/transcribe`, {
         method: 'POST',
+        headers: { ...getAuthHeaders() },
         body: formData
       });
 
@@ -371,7 +373,9 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
         for (let i = 0; i < maxAttempts; i++) {
           await new Promise(r => setTimeout(r, 2000)); // 等待2秒
           
-          const statusRes = await fetch(`${API_BASE}/transcribe/${data.taskId}`);
+          const statusRes = await fetch(`${API_BASE}/transcribe/${data.taskId}`, {
+            headers: { ...getAuthHeaders() }
+          });
           const statusData = await statusRes.json();
           
           if (statusData.status === 2) {
@@ -408,7 +412,10 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
       try {
         const createRes = await fetch(`${API_BASE}/tasks`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            ...getAuthHeaders()
+          },
           body: JSON.stringify({ title: input.slice(0, 30) + (input.length > 30 ? '...' : '') || '新对话' })
         });
         const createData = await createRes.json();
