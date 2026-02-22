@@ -177,7 +177,12 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   }, [messages]);
 
   // 获取任务消息
+  const taskFetchedRef = useRef(false);
   useEffect(() => {
+    // 防止重复执行
+    if (taskFetchedRef.current) return;
+    taskFetchedRef.current = true;
+    
     const taskId = getTaskId(task);
     if (taskId) {
       // 清空当前消息，显示加载状态
