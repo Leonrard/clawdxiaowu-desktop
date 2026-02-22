@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
@@ -12,6 +13,14 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true
       }
+    },
+    fs: {
+      allow: ['..']
+    }
+  },
+  resolve: {
+    alias: {
+      '/downloads': path.resolve(__dirname, '../downloads')
     }
   }
 });

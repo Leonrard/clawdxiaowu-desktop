@@ -467,7 +467,10 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
       // 使用 SSE 流式接口
       const response = await fetch(`${API_BASE}/chat/stream`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({
           message: userText,
           taskId: currentTaskId,
@@ -478,6 +481,14 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          // Token 过期，清除本地存储并提示重新登录
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('username');
+          alert('登录已过期，请重新登录');
+          window.location.reload();
+          return;
+        }
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
