@@ -9,6 +9,7 @@
   --primary-hover: #4f46e5;
   --bg-dark: #0f172a;
   --bg-card: #1e293b;
+  --bg-secondary: #1e293b;
   --bg-hover: #334155;
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
@@ -72,6 +73,7 @@ body {
   padding: 12px 20px;
   border-bottom: 1px solid var(--border);
   position: relative;
+  margin-bottom: 8px;
 }
 
 .user-profile-trigger {
@@ -439,8 +441,9 @@ body {
 
 .message {
   display: flex;
-  gap: 12px;
+  gap: 16px;
   max-width: 80%;
+  margin-bottom: 8px;
 }
 
 .message.user {
