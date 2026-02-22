@@ -177,44 +177,44 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   }, [messages]);
 
   // 获取任务消息
-  const taskFetchedRef = useRef(false);
+  const taskFetchedRef = useRef(null);
   useEffect(() => {
-    // 防止重复执行
-    if (taskFetchedRef.current) return;
-    taskFetchedRef.current = true;
-    
     const taskId = getTaskId(task);
-    if (taskId) {
-      // 清空当前消息，显示加载状态
-      setMessages([]);
-      setIsTyping(true);
-      
-      fetch(`${API_BASE}/tasks/${taskId}/messages`, { headers: { ...getAuthHeaders() } })
-        .then(res => res.json())
-        .then(data => {
-          if (data.success && data.messages.length > 0) {
-            setMessages(data.messages);
-          } else {
-            // 没有历史消息，显示空状态提示
-            setMessages([{
-              id: 1,
-              role: 'assistant',
-              content: `任务："${task.title}"\n\n暂无历史消息，开始新的对话吧！`
-            }]);
-          }
-        })
-        .catch(error => {
-          console.error('获取消息失败:', error);
+    if (!taskId) return;
+    
+    // 如果 task 变化了，重置 ref 并重新获取
+    if (taskFetchedRef.current === taskId) return;
+    taskFetchedRef.current = taskId;
+    
+    // 清空当前消息，显示加载状态
+    setMessages([]);
+    setIsTyping(true);
+    
+    fetch(`${API_BASE}/tasks/${taskId}/messages`, { headers: { ...getAuthHeaders() } })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.messages.length > 0) {
+          setMessages(data.messages);
+        } else {
+          // 没有历史消息，显示空状态提示
           setMessages([{
             id: 1,
             role: 'assistant',
-            content: `任务："${task.title}"\n\n消息加载失败，请重试。`
+            content: `任务："${task.title}"\n\n暂无历史消息，开始新的对话吧！`
           }]);
-        })
-        .finally(() => {
-          setIsTyping(false);
-        });
-    }
+        }
+      })
+      .catch(error => {
+        console.error('获取消息失败:', error);
+        setMessages([{
+          id: 1,
+          role: 'assistant',
+          content: `任务："${task.title}"\n\n消息加载失败，请重试。`
+        }]);
+      })
+      .finally(() => {
+        setIsTyping(false);
+      });
   }, [task?.id, task?._id, task?.title]);
 
   // 获取消息的函数（发送消息后调用）
@@ -704,7 +704,14 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           </div>
         )}
         
-        {/* 移除单独的"正在思考"提示，因为处理步骤中已有显示 */}
+        {!isProcessing && !processingComplete && isTyping && (
+          <div className="message assistant">
+            <div className="message-avatar">🤖</div>
+            <div className="message-content">
+              <p>正在思考...</p>
+            </div>
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
