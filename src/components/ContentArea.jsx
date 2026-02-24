@@ -74,7 +74,6 @@ const renderMessageContent = (content) => {
         type: 'text',
         content: content.slice(lastIndex, match.index)
       });
-      clearTimeout(timeoutId);
     }
     // 添加图片
     parts.push({
@@ -82,7 +81,6 @@ const renderMessageContent = (content) => {
       url: match[0],
       alt: 'Generated Image'
     });
-      clearTimeout(timeoutId);
     lastIndex = imageRegex.lastIndex;
   }
 
@@ -92,7 +90,6 @@ const renderMessageContent = (content) => {
       type: 'text',
       content: content.slice(lastIndex)
     });
-      clearTimeout(timeoutId);
   }
 
   return (
@@ -173,7 +170,6 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      clearTimeout(timeoutId);
   };
 
   useEffect(() => {
@@ -219,7 +215,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
       .finally(() => {
         setIsTyping(false);
       });
-      clearTimeout(timeoutId);
+
   }, [task?.id, task?._id, task?.title]);
 
   // 获取消息的函数（发送消息后调用）
@@ -229,7 +225,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
     
     try {
       const res = await fetch(`${API_BASE}/tasks/${taskId}/messages`, { headers: { ...getAuthHeaders() } });
-      clearTimeout(timeoutId);
+
       const data = await res.json();
       if (data.success && data.messages.length > 0) {
         setMessages(data.messages);
@@ -279,7 +275,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           headers: { ...getAuthHeaders() },
           body: formData
         });
-      clearTimeout(timeoutId);
+
 
         const uploadData = await uploadRes.json();
         if (uploadData.success) {
@@ -289,7 +285,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
             url: fileUrl,
             isImage: /\.(png|jpg|jpeg|gif|webp)$/i.test(file.name)
           });
-      clearTimeout(timeoutId);
+
         }
       } catch (uploadError) {
         console.error('上传失败:', uploadError);
@@ -339,7 +335,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
             
             // 将录音转换为音频文件
             const blob = new Blob(chunks, { type: 'audio/webm' });
-      clearTimeout(timeoutId);
+
             
             // 发送到后端进行语音识别
             await processVoiceInput(blob);
@@ -353,7 +349,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           console.error('获取麦克风失败:', err);
           alert('无法访问麦克风，请检查权限设置');
         });
-      clearTimeout(timeoutId);
+
     }
   };
 
@@ -372,7 +368,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
         headers: { ...getAuthHeaders() },
         body: formData
       });
-      clearTimeout(timeoutId);
+
 
       const data = await response.json();
 
@@ -387,7 +383,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           const statusRes = await fetch(`${API_BASE}/transcribe/${data.taskId}`, {
             headers: { ...getAuthHeaders() }
           });
-      clearTimeout(timeoutId);
+
           const statusData = await statusRes.json();
           
           if (statusData.status === 2) {
@@ -430,7 +426,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           },
           body: JSON.stringify({ title: input.slice(0, 30) + (input.length > 30 ? '...' : '') || '新对话' })
         });
-      clearTimeout(timeoutId);
+
         const createData = await createRes.json();
         if (createData.success) {
           currentTaskId = createData.task.id || createData.task._id;
@@ -507,7 +503,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           history: messages
         })
       });
-      clearTimeout(timeoutId);
+
 
       if (!response.ok) {
         if (response.status === 401) {
@@ -526,19 +522,31 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
       let aiResponse = '';
 
       // 读取 SSE 流
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        
-        const chunk = decoder.decode(value);
-        const lines = chunk.split('\n');
-        
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const event = JSON.parse(line.slice(6));
-              
-              if (event.type === 'process') {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          
+          const chunk = decoder.decode(value);
+          const lines = chunk.split('\n');
+          
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try {
+                const event = JSON.parse(line.slice(6));
+                
+                if (event.type === 'error') {
+                  // 处理后端返回的错误
+                  console.error('后端错误:', event.error);
+                  setMessages(prev => [...prev, {
+                    id: Date.now() + 1,
+                    role: 'assistant',
+                    content: '处理请求时出错：' + event.error
+                  }]);
+                  continue;
+                }
+                
+                if (event.type === 'process') {
                 // 检查是否还是当前任务
                 const currentTaskId = getTaskId(task);
                 if (currentTaskId !== event.taskId && event.taskId) {
@@ -556,7 +564,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   }
                   return [...prev, event];
                 });
-      clearTimeout(timeoutId);
+
               } else if (event.type === 'message') {
                 // 流式显示 AI 回复 - 检查是否与发送时的任务ID匹配
                 const sentTaskId = sentTaskIdRef.current;
@@ -580,7 +588,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   }
                   return [...prev, tempMessage];
                 });
-      clearTimeout(timeoutId);
+
               } else if (event.type === 'complete') {
                 // 处理 complete 事件 - 检查是否与发送时的任务ID匹配
                 const sentTaskId = sentTaskIdRef.current;
@@ -623,7 +631,7 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   const filtered = prev.filter(m => m.id !== 'temp-ai');
                   return [...filtered, aiMessage];
                 });
-      clearTimeout(timeoutId);
+
                 
                 // 刷新任务状态
                 if (onTaskStatusChange) {
@@ -634,6 +642,23 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
               // 忽略解析错误
             }
           }
+        }
+      }
+      } catch (streamError) {
+        // 处理流读取错误（连接断开、超时等）
+        console.error('流读取错误:', streamError);
+        if (streamError.name === 'AbortError') {
+          setMessages(prev => [...prev, {
+            id: Date.now() + 1,
+            role: 'assistant',
+            content: '请求超时，请重试或尝试发送更简单的请求。'
+          }]);
+        } else if (streamError.name === 'TypeError' && streamError.message.includes('fetch')) {
+          setMessages(prev => [...prev, {
+            id: Date.now() + 1,
+            role: 'assistant',
+            content: '连接已断开，请检查网络后重试。'
+          }]);
         }
       }
       
