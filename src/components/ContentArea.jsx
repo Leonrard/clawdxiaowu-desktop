@@ -146,6 +146,20 @@ const renderMessageContent = (content) => {
   );
 };
 
+// 命令列表
+const COMMANDS = [
+  { command: '/stop', description: '停止当前正在执行的任务', example: '/stop' },
+  { command: '/status', description: '查看当前系统状态和会话信息', example: '/status' },
+  { command: '/clear', description: '清空当前对话历史', example: '/clear' },
+  { command: '/help', description: '显示所有可用命令和帮助信息', example: '/help' },
+  { command: '/new', description: '创建新任务对话', example: '/new' },
+  { command: '/reasoning', description: '开启/关闭思考过程显示', example: '/reasoning' },
+  { command: '/files', description: '打开文件管理器', example: '/files' },
+  { command: '/skills', description: '打开技能管理面板', example: '/skills' },
+  { command: '/reminders', description: '打开定时任务页面', example: '/reminders' },
+  { command: '/knowledge', description: '打开知识库管理', example: '/knowledge' },
+];
+
 function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   // 初始状态根据是否有任务来决定
   const initialMessages = task ? [] : [{
@@ -161,6 +175,12 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState(null);
   const messagesEndRef = useRef(null);
+  
+  // 命令自动补全状态
+  const [showCommands, setShowCommands] = useState(false);
+  const [filteredCommands, setFilteredCommands] = useState([]);
+  const [selectedCommandIndex, setSelectedCommandIndex] = useState(0);
+  const inputRef = useRef(null);
   
   // 保存当前消息发送时的任务ID，用于过滤不属于当前任务的响应
   const sentTaskIdRef = useRef(null);
@@ -414,6 +434,21 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   const handleSend = async () => {
     if (!input.trim() && attachments.length === 0) return;
 
+    // 处理本地命令（/clear 本地执行，其他发送到后端）
+    const command = input.trim();
+    if (command.startsWith('/')) {
+      const cmd = COMMANDS.find(c => c.command === command.split(' ')[0]);
+      
+      // /clear 本地执行，不发往 AI
+      if (cmd && cmd.command === '/clear') {
+        setMessages([]);
+        setInput('');
+        return;
+      }
+      
+      // 其他命令发送到后端处理
+    }
+
     // 如果没有任务，自动创建新任务
     let currentTaskId = getTaskId(task);
     if (!currentTaskId) {
@@ -598,6 +633,9 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   return;
                 }
                 
+                // 清除进度条（AI回复会直接显示）
+                setProcessSteps([]);
+                
                 // 处理 complete 事件
                 let aiResponse = event.response;
                 
@@ -701,18 +739,30 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           </div>
         ))}
         
-        {/* 处理过程显示 */}
+        {/* 处理过程显示 - 带进度条 */}
         {isProcessing && processSteps.length > 0 && (
-          <div className="message assistant">
+          <div className="message assistant processing-message">
             <div className="message-avatar">⚙️</div>
-            <div className="message-content">
-              {processSteps[processSteps.length - 1].detail}
+            <div className="message-bubble">
+              <div className="message-content">
+                {processSteps[processSteps.length - 1].detail}
+              </div>
+              {/* 进度条 */}
+              <div className="progress-bar-container">
+                <div 
+                  className="progress-bar-fill" 
+                  style={{ width: `${processSteps[processSteps.length - 1].progress || 0}%` }}
+                />
+              </div>
+              <div className="progress-text">
+                {processSteps[processSteps.length - 1].progress || 0}%
+              </div>
             </div>
           </div>
         )}
         
-        {/* 处理完成提示 */}
-        {processingComplete && (
+        {/* 处理完成提示 - 已合并到进度条中，step为complete时进度为100% */}
+        {processingComplete && processSteps.length === 0 && (
           <div className="message assistant">
             <div className="message-avatar">✅</div>
             <div className="message-content">
@@ -783,15 +833,81 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
           <label htmlFor="fileInput" className="file-upload-btn">
             📎
           </label>
-          <div className="input-wrapper">
+          <div className="input-wrapper" style={{ position: 'relative' }}>
             <textarea
+              ref={inputRef}
               className="message-input"
-              placeholder="输入你的任务要求，或描述你需要的帮助..."
+              placeholder="输入你的任务要求，或描述你需要的帮助... (输入 / 触发命令)"
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
+              onChange={(e) => {
+                const value = e.target.value;
+                setInput(value);
+                
+                // 命令自动补全逻辑
+                if (value.startsWith('/')) {
+                  const filtered = COMMANDS.filter(cmd => 
+                    cmd.command.toLowerCase().includes(value.toLowerCase()) ||
+                    cmd.description.includes(value.slice(1))
+                  );
+                  setFilteredCommands(filtered);
+                  setShowCommands(filtered.length > 0);
+                  setSelectedCommandIndex(0);
+                } else {
+                  setShowCommands(false);
+                }
+              }}
+              onKeyDown={(e) => {
+                // 处理命令选择
+                if (showCommands) {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setSelectedCommandIndex(prev => 
+                      prev < filteredCommands.length - 1 ? prev + 1 : prev
+                    );
+                    return;
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setSelectedCommandIndex(prev => prev > 0 ? prev - 1 : prev);
+                    return;
+                  } else if (e.key === 'Enter' && filteredCommands.length > 0) {
+                    e.preventDefault();
+                    const selected = filteredCommands[selectedCommandIndex];
+                    if (selected) {
+                      setInput(selected.command + ' ');
+                      setShowCommands(false);
+                      inputRef.current?.focus();
+                    }
+                    return;
+                  } else if (e.key === 'Escape') {
+                    setShowCommands(false);
+                    return;
+                  }
+                }
+                handleKeyDown(e);
+              }}
               rows={1}
             />
+            
+            {/* 命令自动补全下拉菜单 */}
+            {showCommands && filteredCommands.length > 0 && (
+              <div className="command-dropdown">
+                {filteredCommands.map((cmd, index) => (
+                  <div
+                    key={cmd.command}
+                    className={`command-item ${index === selectedCommandIndex ? 'selected' : ''}`}
+                    onClick={() => {
+                      setInput(cmd.command + ' ');
+                      setShowCommands(false);
+                      inputRef.current?.focus();
+                    }}
+                    onMouseEnter={() => setSelectedCommandIndex(index)}
+                  >
+                    <div className="command-name">{cmd.command}</div>
+                    <div className="command-desc">{cmd.description}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <button 
             className="send-btn"
