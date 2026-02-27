@@ -20,6 +20,35 @@ function RemindersPage({ onBack, onRefresh }) {
     fetchReminders();
   }, []);
 
+  // 当切换到定时任务Tab时，自动获取并同步任务
+  useEffect(() => {
+    if (activeTab === 'tasks') {
+      fetchTasks();
+    }
+  }, [activeTab]);
+
+  // 获取并同步定时任务
+  const fetchTasks = async () => {
+    try {
+      // 先从 OpenClaw 同步最新任务到工作台
+      await fetch(`${API_BASE}/cron-tasks/sync-from-openclaw`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders() }
+      });
+      
+      // 再获取工作台任务列表
+      const res = await fetch(`${API_BASE}/cron-tasks`, {
+        headers: { ...getAuthHeaders() }
+      });
+      const data = await res.json();
+      if (data.success) {
+        setTasks(data.tasks);
+      }
+    } catch (error) {
+      console.error('获取任务失败:', error);
+    }
+  };
+
   const fetchReminders = async () => {
     try {
       const res = await fetch(`${API_BASE}/reminders`, {
@@ -163,7 +192,12 @@ function RemindersPage({ onBack, onRefresh }) {
           onQueryWeather={queryWeather}
         />
       ) : (
-        <TasksTab onRefresh={fetchReminders} selectedTask={selectedTask} setSelectedTask={setSelectedTask} />
+        <TasksTab 
+          tasks={tasks} 
+          onRefresh={fetchTasks} 
+          selectedTask={selectedTask} 
+          setSelectedTask={setSelectedTask} 
+        />
       )}
     </div>
   );
@@ -281,8 +315,7 @@ function RemindersTab({ reminders, loading, unreadCount, onMarkAsRead, onMarkAll
 }
 
 // 定时任务 Tab
-function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
-  const [tasks, setTasks] = useState([]);
+function TasksTab({ tasks, onRefresh, selectedTask, setSelectedTask }) {
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [newTask, setNewTask] = useState({
@@ -294,24 +327,11 @@ function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
   });
 
   useEffect(() => {
-    fetchTasks();
-  }, []);
-
-  const fetchTasks = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/cron-tasks`, {
-        headers: { ...getAuthHeaders() }
-      });
-      const data = await res.json();
-      if (data.success) {
-        setTasks(data.tasks);
-      }
-    } catch (error) {
-      console.error('获取任务失败:', error);
-    } finally {
-      setLoading(false);
+    if (onRefresh) {
+      onRefresh();
     }
-  };
+    setLoading(false);
+  }, []);
 
   const createTask = async () => {
     if (!newTask.title || !newTask.scheduledAt) {
@@ -332,11 +352,56 @@ function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
       if (data.success) {
         setShowCreate(false);
         setNewTask({ title: '', content: '', scheduledAt: '', recurring: 'none', recurringInterval: 5 });
-        fetchTasks();
         onRefresh?.();
       }
     } catch (error) {
       console.error('创建任务失败:', error);
+    }
+  };
+
+  // 从 OpenClaw 同步任务到工作台
+  const syncFromOpenClaw = async () => {
+    if (!confirm('将从 OpenClaw 同步定时任务到工作台，是否继续？')) return;
+    
+    try {
+      const res = await fetch(`${API_BASE}/cron-tasks/sync-from-openclaw`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders() }
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message);
+        fetchTasks();
+        onRefresh?.();
+      } else {
+        alert('同步失败: ' + data.error);
+      }
+    } catch (error) {
+      console.error('同步失败:', error);
+      alert('同步失败: ' + error.message);
+    }
+  };
+
+  // 同步工作台任务到 OpenClaw
+  const syncToOpenClaw = async () => {
+    if (!confirm('将工作台定时任务同步到 OpenClaw，是否继续？')) return;
+    
+    try {
+      const res = await fetch(`${API_BASE}/cron-tasks/sync-to-openclaw`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders() }
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message);
+        fetchTasks();
+        onRefresh?.();
+      } else {
+        alert('同步失败: ' + data.error);
+      }
+    } catch (error) {
+      console.error('同步失败:', error);
+      alert('同步失败: ' + error.message);
     }
   };
 
@@ -348,7 +413,7 @@ function TasksTab({ onRefresh, selectedTask, setSelectedTask }) {
         method: 'DELETE',
         headers: { ...getAuthHeaders() }
       });
-      setTasks(tasks.filter(t => t.id !== id));
+      onRefresh?.();
     } catch (error) {
       console.error('删除任务失败:', error);
     }

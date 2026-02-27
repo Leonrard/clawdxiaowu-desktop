@@ -6,6 +6,7 @@ import RemindersPage from './components/RemindersPage';
 import KnowledgeBaseManager from './components/KnowledgeBaseManager';
 import AdminPanel from './components/AdminPanel';
 import Login from './components/Login';
+import MessageSearch from './components/MessageSearch';
 
 // 使用当前域名，自动适应开发/生产环境
 const API_BASE = '/api';
@@ -33,6 +34,7 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [currentView, setCurrentView] = useState('chat');
+  const [scrollToMessage, setScrollToMessage] = useState(null);
   const [editingTask, setEditingTask] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
@@ -141,6 +143,17 @@ function App() {
       fetchTasks(true);
     }
   }, [currentView, isLoggedIn]); // 移除 fetchTasks 依赖
+
+  // 自动刷新任务状态 - 每5秒刷新一次
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    
+    const interval = setInterval(() => {
+      fetchTasks(true);
+    }, 5000);
+    
+    return () => clearInterval(interval);
+  }, [isLoggedIn, fetchTasks]);
 
   const handleSelectTask = (task) => {
     setCurrentTask(task);
@@ -423,6 +436,33 @@ function App() {
           </button>
         </div>
 
+        {/* 消息搜索入口 */}
+        <div style={{ 
+          padding: '12px', 
+          borderTop: '1px solid var(--border)',
+          borderBottom: '1px solid var(--border)'
+        }}>
+          <button
+            onClick={() => handleViewChange('search')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '12px',
+              background: currentView === 'search' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+              border: currentView === 'search' ? '1px solid var(--primary)' : '1px solid transparent',
+              borderRadius: '8px',
+              color: currentView === 'search' ? 'var(--primary)' : 'var(--text-primary)',
+              cursor: 'pointer',
+              fontSize: '14px'
+            }}
+          >
+            <span>🔍</span>
+            <span>搜索消息</span>
+          </button>
+        </div>
+
         {/* 技能管理入口 */}
         <div style={{ 
           padding: '12px', 
@@ -554,11 +594,26 @@ function App() {
         {currentView === 'chat' ? (
           <ContentArea 
             task={currentTask} 
+            scrollToMessage={scrollToMessage}
+            onScrollToMessageClear={() => setScrollToMessage(null)}
             onTaskStatusChange={fetchTasks}
             onTaskCreated={(newTask) => {
               setTasks([newTask, ...tasks]);
               setCurrentTask(newTask);
             }}
+          />
+        ) : currentView === 'search' ? (
+          <MessageSearch 
+            onBack={() => setCurrentView('chat')} 
+            onSelectMessage={({ taskId, messageId, content, keyword }) => {
+              // 跳转到对应任务
+              const task = tasks.find(t => (t.id || t._id) === taskId);
+              if (task) {
+                setCurrentTask(task);
+                setScrollToMessage({ messageId, content, keyword });
+                setCurrentView('chat');
+              }
+            }} 
           />
         ) : currentView === 'skills' ? (
           <SkillsManager onBack={() => setCurrentView('chat')} />
@@ -651,6 +706,13 @@ function App() {
         
         {/* 功能按钮 */}
         <div className="mobile-menu-actions">
+          <button
+            className={`menu-action-btn ${currentView === 'search' ? 'active' : ''}`}
+            onClick={() => handleViewChange('search')}
+          >
+            <span>🔍</span>
+            <span>搜索消息</span>
+          </button>
           <button
             className={`menu-action-btn ${currentView === 'skills' ? 'active' : ''}`}
             onClick={() => handleViewChange('skills')}

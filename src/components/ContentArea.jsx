@@ -160,7 +160,7 @@ const COMMANDS = [
   { command: '/knowledge', description: '打开知识库管理', example: '/knowledge' },
 ];
 
-function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
+function ContentArea({ task, scrollToMessage, onScrollToMessageClear, onTaskStatusChange, onTaskCreated }) {
   // 初始状态根据是否有任务来决定
   const initialMessages = task ? [] : [{
     id: 1,
@@ -195,6 +195,30 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // 滚动到搜索结果并高亮
+  useEffect(() => {
+    if (scrollToMessage && messages.length > 0) {
+      // 找到对应的消息
+      const targetMsg = messages.find(m => m._id === scrollToMessage.messageId || m.id === scrollToMessage.messageId);
+      
+      if (targetMsg) {
+        // 滚动到该消息
+        const msgElement = document.getElementById(`message-${targetMsg._id || targetMsg.id}`);
+        if (msgElement) {
+          msgElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          // 添加高亮效果
+          msgElement.classList.add('highlighted-message');
+          setTimeout(() => {
+            msgElement.classList.remove('highlighted-message');
+          }, 3000);
+        }
+      }
+      
+      // 清除滚动标记
+      onScrollToMessageClear?.();
+    }
+  }, [scrollToMessage, messages.length]);
 
   // 获取任务消息
   const taskFetchedRef = useRef(null);
@@ -600,7 +624,41 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
                   return [...prev, event];
                 });
 
+              } else if (event.type === 'thinking') {
+                // 显示思考过程（兼容旧格式）
+                setMessages(prev => [...prev, {
+                  id: 'thinking-' + Date.now(),
+                  role: 'assistant',
+                  content: event.content,
+                  isThinking: true
+                }]);
+
               } else if (event.type === 'message') {
+                // 处理 message 事件中的思考过程（OpenClaw 新格式）
+                if (event.message && event.message.content && Array.isArray(event.message.content)) {
+                  // 遍历 content 数组，提取 thinking 类型的内容
+                  for (const block of event.message.content) {
+                    if (block.type === 'thinking' && block.thinking) {
+                      // 找到思考过程，添加到消息中
+                      setMessages(prev => {
+                        // 检查是否已有思考消息，有则更新，无则添加
+                        const lastMsg = prev[prev.length - 1];
+                        if (lastMsg && lastMsg.isThinking) {
+                          return [...prev.slice(0, -1), {
+                            ...lastMsg,
+                            content: lastMsg.content + block.thinking
+                          }];
+                        }
+                        return [...prev, {
+                          id: 'thinking-' + Date.now(),
+                          role: 'assistant',
+                          content: block.thinking,
+                          isThinking: true
+                        }];
+                      });
+                    }
+                  }
+                }
                 // 流式显示 AI 回复 - 检查是否与发送时的任务ID匹配
                 const sentTaskId = sentTaskIdRef.current;
                 if (sentTaskId && event.taskId && sentTaskId !== event.taskId) {
@@ -724,18 +782,34 @@ function ContentArea({ task, onTaskStatusChange, onTaskCreated }) {
     <div className="content-area">
       <div className="messages-container">
         {messages.map(msg => (
-          <div key={msg.id} className={`message ${msg.role}`}>
-            <div className="message-avatar">
-              {msg.role === 'assistant' ? '🤖' : '👤'}
-            </div>
-            <div className="message-bubble">
-              <div className="message-content">
-                {renderMessageContent(msg.content)}
-              </div>
-              <div className="message-time">
-                {formatMessageTime(msg.createdAt || msg.timestamp)}
-              </div>
-            </div>
+          <div key={msg.id} id={`message-${msg._id || msg.id}`} className={`message ${msg.role} ${msg.isThinking ? 'thinking-message' : ''}`}>
+            {msg.isThinking ? (
+              <>
+                <div className="message-avatar">🧠</div>
+                <div className="message-bubble">
+                  <div className="message-header">
+                    <span>💭 思考过程</span>
+                  </div>
+                  <div className="thinking-content">
+                    {msg.content}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="message-avatar">
+                  {msg.role === 'assistant' ? '🤖' : '👤'}
+                </div>
+                <div className="message-bubble">
+                  <div className="message-content">
+                    {renderMessageContent(msg.content)}
+                  </div>
+                  <div className="message-time">
+                    {formatMessageTime(msg.createdAt || msg.timestamp)}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         ))}
         
