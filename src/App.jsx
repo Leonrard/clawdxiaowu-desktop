@@ -24,7 +24,10 @@ function App() {
   // 所有状态必须在组件顶部定义
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [username, setUsername] = useState('');
-  const [isAdmin, setIsAdmin] = useState(false);
+  // 从localStorage恢复管理员状态
+  const [isAdmin, setIsAdmin] = useState(() => {
+    return localStorage.getItem('isAdmin') === 'true';
+  });
   const [loading, setLoading] = useState(true);
   // 从localStorage恢复上次选中的任务
   const [currentTask, setCurrentTask] = useState(() => {
@@ -47,12 +50,14 @@ function App() {
     setIsLoggedIn(true);
     setUsername(user);
     setIsAdmin(admin);
+    localStorage.setItem('isAdmin', admin ? 'true' : 'false');
   }, []);
 
   // 处理登出
   const handleLogout = useCallback(() => {
     localStorage.removeItem('authToken');
     localStorage.removeItem('username');
+    localStorage.removeItem('isAdmin');
     setIsLoggedIn(false);
     setUsername('');
     setIsAdmin(false);
@@ -75,6 +80,10 @@ function App() {
         if (data.success) {
           setIsLoggedIn(true);
           setUsername(data.user.username || localStorage.getItem('username') || '');
+          // 从后端获取管理员状态并保存
+          const isUserAdmin = data.user.isAdmin || data.user.role === 'admin' || false;
+          setIsAdmin(isUserAdmin);
+          localStorage.setItem('isAdmin', isUserAdmin ? 'true' : 'false');
         }
       } catch (err) {
         console.error('验证登录状态失败:', err);
