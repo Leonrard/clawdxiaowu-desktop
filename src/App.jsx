@@ -144,6 +144,13 @@ function App() {
     }
   }, [currentView, isLoggedIn]); // 移除 fetchTasks 依赖
 
+  // 非管理员用户访问受限页面时重定向到聊天
+  useEffect(() => {
+    if (isLoggedIn && !isAdmin && (currentView === 'skills' || currentView === 'knowledge')) {
+      setCurrentView('chat');
+    }
+  }, [isLoggedIn, isAdmin, currentView]);
+
   // 自动刷新任务状态 - 每5秒刷新一次
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -464,31 +471,34 @@ function App() {
         </div>
 
         {/* 技能管理入口 */}
-        <div style={{ 
-          padding: '12px', 
-          borderTop: '1px solid var(--border)',
-          display: currentView === 'chat' ? 'block' : 'none'
-        }}>
-          <button
-            onClick={() => setCurrentView('skills')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              width: '100%',
-              padding: '12px',
-              background: currentView === 'skills' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
-              border: currentView === 'skills' ? '1px solid var(--primary)' : '1px solid transparent',
-              borderRadius: '8px',
-              color: currentView === 'skills' ? 'var(--primary)' : 'var(--text-primary)',
-              cursor: 'pointer',
-              fontSize: '14px'
-            }}
-          >
-            <span>🛠️</span>
-            <span>技能管理</span>
-          </button>
-        </div>
+        {/* 技能管理入口 - 仅管理员可见 */}
+        {isAdmin && (
+          <div style={{ 
+            padding: '12px', 
+            borderTop: '1px solid var(--border)',
+            display: currentView === 'chat' ? 'block' : 'none'
+          }}>
+            <button
+              onClick={() => setCurrentView('skills')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '12px',
+                background: currentView === 'skills' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+                border: currentView === 'skills' ? '1px solid var(--primary)' : '1px solid transparent',
+                borderRadius: '8px',
+                color: currentView === 'skills' ? 'var(--primary)' : 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '14px'
+              }}
+            >
+              <span>🛠️</span>
+              <span>技能管理</span>
+            </button>
+          </div>
+        )}
 
         {/* 管理员入口 - 仅管理员可见 */}
         {isAdmin && (
@@ -542,28 +552,30 @@ function App() {
           </button>
         </div>
 
-        {/* 知识库管理入口 */}
-        <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
-          <button
-            onClick={() => setCurrentView('knowledge')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              width: '100%',
-              padding: '12px',
-              background: currentView === 'knowledge' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
-              border: currentView === 'knowledge' ? '1px solid var(--primary)' : '1px solid transparent',
-              borderRadius: '8px',
-              color: currentView === 'knowledge' ? 'var(--primary)' : 'var(--text-primary)',
-              cursor: 'pointer',
-              fontSize: '14px'
-            }}
-          >
-            <span>📚</span>
-            <span>知识库</span>
-          </button>
-        </div>
+        {/* 知识库管理入口 - 仅管理员可见 */}
+        {isAdmin && (
+          <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
+            <button
+              onClick={() => setCurrentView('knowledge')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '12px',
+                background: currentView === 'knowledge' ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-hover)',
+                border: currentView === 'knowledge' ? '1px solid var(--primary)' : '1px solid transparent',
+                borderRadius: '8px',
+                color: currentView === 'knowledge' ? 'var(--primary)' : 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: '14px'
+              }}
+            >
+              <span>📚</span>
+              <span>知识库</span>
+            </button>
+          </div>
+        )}
 
         {/* 登出按钮 */}
         <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
@@ -615,11 +627,11 @@ function App() {
               }
             }} 
           />
-        ) : currentView === 'skills' ? (
+        ) : currentView === 'skills' && isAdmin ? (
           <SkillsManager onBack={() => setCurrentView('chat')} />
         ) : currentView === 'reminders' ? (
           <RemindersPage onBack={() => setCurrentView('chat')} onRefresh={fetchUnreadCount} />
-        ) : currentView === 'knowledge' ? (
+        ) : currentView === 'knowledge' && isAdmin ? (
           <KnowledgeBaseManager onBack={() => setCurrentView('chat')} />
         ) : currentView === 'admin' ? (
           <AdminPanel onBack={() => setCurrentView('chat')} />
@@ -716,6 +728,7 @@ function App() {
           <button
             className={`menu-action-btn ${currentView === 'skills' ? 'active' : ''}`}
             onClick={() => handleViewChange('skills')}
+            style={{ display: isAdmin ? 'flex' : 'none' }}
           >
             <span>🛠️</span>
             <span>技能管理</span>
@@ -730,6 +743,7 @@ function App() {
           <button
             className={`menu-action-btn ${currentView === 'knowledge' ? 'active' : ''}`}
             onClick={() => handleViewChange('knowledge')}
+            style={{ display: isAdmin ? 'flex' : 'none' }}
           >
             <span>📚</span>
             <span>知识库</span>
