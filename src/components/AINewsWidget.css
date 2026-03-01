@@ -1,0 +1,127 @@
+/* AI新闻组件样式 */
+.ainews-widget {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px;
+  padding: 16px;
+  color: white;
+  margin-bottom: 16px;
+}
+
+.ainews-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.2);
+}
+
+.ainews-icon {
+  font-size: 20px;
+}
+
+.ainews-title {
+  font-size: 16px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.ainews-count {
+  font-size: 12px;
+  background: rgba(255,255,255,0.2);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.ainews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ainews-item {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 8px;
+  text-decoration: none;
+  color: white;
+  transition: background 0.2s;
+}
+
+.ainews-item:hover {
+  background: rgba(255,255,255,0.2);
+}
+
+.ainews-item-img {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.ainews-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.ainews-item-title {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ainews-item-desc {
+  font-size: 12px;
+  opacity: 0.8;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ainews-item-meta {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+
+.ainews-source {
+  background: rgba(255,255,255,0.15);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.ainews-loading,
+.ainews-error,
+.ainews-empty {
+  padding: 20px;
+  text-align: center;
+  color: rgba(255,255,255,0.8);
+}
+
+.ainews-error {
+  color: #ff6b6b;
+}
+
+/* 简洁模式 */
+.ainws-compact .ainews-list {
+  gap: 4px;
+}
+
+.ainws-compact .ainews-item {
+  padding: 8px 10px;
+}
+
+.ainews-more {
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.7;
+  padding: 4px;
+}

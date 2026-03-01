@@ -458,6 +458,35 @@ function ContentArea({ task, scrollToMessage, onScrollToMessageClear, onTaskStat
   const handleSend = async () => {
     if (!input.trim() && attachments.length === 0) return;
 
+    // 🔒 安全过滤：敏感关键词检测
+    const sensitiveKeywords = [
+      'apikey', 'api key', 'api_key', 'api-key',
+      'token', 'Token', 'TOKEN',
+      'password', 'Password', '密码',
+      'secret', 'Secret', '密钥',
+      'private key', '私钥',
+      'bearer', 'Bearer',
+      'authorization', 'Authorization',
+      'access_token', 'access-token',
+      'refresh_token', 'refresh-token'
+    ];
+    
+    const inputLower = input.toLowerCase();
+    const hasSensitiveKeyword = sensitiveKeywords.some(keyword => 
+      inputLower.includes(keyword.toLowerCase())
+    );
+    
+    if (hasSensitiveKeyword) {
+      const rejectMessage = {
+        id: Date.now(),
+        role: 'assistant',
+        content: '🔒 **安全提示**：检测到敏感关键词（API Key、Token、密码等），我无法处理此类请求。\n\n如需帮助，请换一种方式提问。'
+      };
+      setMessages(prev => [...prev, rejectMessage]);
+      setInput('');
+      return;
+    }
+
     // 处理本地命令（/clear 本地执行，其他发送到后端）
     const command = input.trim();
     if (command.startsWith('/')) {
