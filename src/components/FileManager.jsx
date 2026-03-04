@@ -111,13 +111,18 @@ function FileManager({ onBack }) {
     }
   };
 
+  // 上传文件（支持批量上传）
   const handleUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
 
     setUploading(true);
+    
+    // 构建FormData，支持多文件
     const formData = new FormData();
-    formData.append('file', file);
+    for (let i = 0; i < fileList.length; i++) {
+      formData.append('files', fileList[i]);
+    }
 
     try {
       const res = await fetch(`${API_BASE}/files/upload`, {
@@ -127,6 +132,8 @@ function FileManager({ onBack }) {
       });
       const data = await res.json();
       if (data.success) {
+        const count = fileList.length;
+        alert(count === 1 ? `上传成功: ${data.file?.name}` : `成功上传 ${data.uploaded?.length || count} 个文件`);
         fetchFiles();
       } else {
         alert(data.error || '上传失败');
@@ -139,16 +146,20 @@ function FileManager({ onBack }) {
     }
   };
 
+  // 拖拽上传（支持批量）
   const handleDrop = async (e) => {
     e.preventDefault();
     setDragOver(false);
     
-    const file = e.dataTransfer.files[0];
-    if (!file) return;
+    const fileList = e.dataTransfer.files;
+    if (!fileList || fileList.length === 0) return;
 
     setUploading(true);
+    
     const formData = new FormData();
-    formData.append('file', file);
+    for (let i = 0; i < fileList.length; i++) {
+      formData.append('files', fileList[i]);
+    }
 
     try {
       const res = await fetch(`${API_BASE}/files/upload`, {
@@ -158,6 +169,8 @@ function FileManager({ onBack }) {
       });
       const data = await res.json();
       if (data.success) {
+        const count = fileList.length;
+        alert(count === 1 ? `上传成功: ${data.file?.name}` : `成功上传 ${data.uploaded?.length || count} 个文件`);
         fetchFiles();
       } else {
         alert(data.error || '上传失败');
@@ -247,19 +260,20 @@ function FileManager({ onBack }) {
         {uploading ? (
           <div className="upload-loading">
             <span className="upload-spinner"></span>
-            <span>上传中...</span>
+            <span>正在上传...</span>
           </div>
         ) : (
           <>
             <div className="upload-icon">📤</div>
             <div className="upload-text">
-              <span>拖拽文件到这里，或</span>
+              <span>拖拽文件到这里（支持多文件），或</span>
               <label className="upload-btn">
                 选择文件
                 <input 
                   type="file" 
                   onChange={handleUpload} 
                   accept="*"
+                  multiple
                   hidden 
                 />
               </label>

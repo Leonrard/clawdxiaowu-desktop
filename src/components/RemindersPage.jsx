@@ -30,13 +30,7 @@ function RemindersPage({ onBack, onRefresh }) {
   // 获取并同步定时任务
   const fetchTasks = async () => {
     try {
-      // 先从 OpenClaw 同步最新任务到工作台
-      await fetch(`${API_BASE}/cron-tasks/sync-from-openclaw`, {
-        method: 'POST',
-        headers: { ...getAuthHeaders() }
-      });
-      
-      // 再获取工作台任务列表
+      // 直接从MongoDB获取任务（任务已通过后端异步同步到OpenClaw）
       const res = await fetch(`${API_BASE}/cron-tasks`, {
         headers: { ...getAuthHeaders() }
       });
