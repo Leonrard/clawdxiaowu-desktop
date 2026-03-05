@@ -45,6 +45,9 @@ function App() {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [editingUsername, setEditingUsername] = useState(false);
   const [newUsername, setNewUsername] = useState('');
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState(null);
+  const [currentVersion, setCurrentVersion] = useState('0.0.1');
 
   // 处理登录
   const handleLogin = useCallback((user, admin = false) => {
@@ -63,6 +66,31 @@ function App() {
     setUsername('');
     setIsAdmin(false);
   }, []);
+
+  // 检查更新
+  const checkForUpdate = async () => {
+    setIsCheckingUpdate(true);
+    setUpdateStatus(null);
+    try {
+      const res = await fetch('https://crawdxiaowu.com/api/version');
+      const data = await res.json();
+      if (data.success) {
+        if (data.version > currentVersion) {
+          setUpdateStatus({ hasUpdate: true, ...data });
+          if (confirm(`发现新版本 ${data.version}！是否下载？`)) {
+            window.open(data.downloadUrl, '_blank');
+          }
+        } else {
+          setUpdateStatus({ hasUpdate: false, message: '已是最新版本' });
+        }
+      } else {
+        setUpdateStatus({ hasUpdate: false, message: data.error || '检查失败' });
+      }
+    } catch (error) {
+      setUpdateStatus({ hasUpdate: false, message: '网络错误' });
+    }
+    setIsCheckingUpdate(false);
+  };
 
   // 检查登录状态
   useEffect(() => {
@@ -160,6 +188,16 @@ function App() {
       setCurrentView('chat');
     }
   }, [isLoggedIn, isAdmin, currentView]);
+
+  // 加载当前版本号
+  useEffect(() => {
+    fetch('/version.json')
+      .then(res => res.json())
+      .then(data => {
+        if (data.version) setCurrentVersion(data.version);
+      })
+      .catch(() => {});
+  }, []);
 
   // 自动刷新任务状态 - 每5秒刷新一次
   useEffect(() => {
@@ -356,6 +394,26 @@ function App() {
             >
               ✏️ 修改昵称
             </div>
+            
+            {/* 桌面端版本信息 */}
+            {window.electronAPI && (
+              <>
+                <div className="dropdown-divider"></div>
+                <div className="dropdown-item" style={{ opacity: 0.7, cursor: 'default' }}>
+                  📌 版本 {currentVersion}
+                </div>
+                <div 
+                  className="dropdown-item"
+                  onClick={() => {
+                    setShowUserMenu(false);
+                    checkForUpdate();
+                  }}
+                >
+                  {isCheckingUpdate ? '🔄 检查中...' : '🔄 检查更新'}
+                </div>
+              </>
+            )}
+            
             <div 
               className="dropdown-item danger"
               onClick={handleLogout}
