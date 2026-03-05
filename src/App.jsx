@@ -9,7 +9,8 @@ import Login from './components/Login';
 import MessageSearch from './components/MessageSearch';
 
 // 使用当前域名，自动适应开发/生产环境
-const API_BASE = '/api';
+// 桌面端使用固定地址
+const API_BASE = 'https://crawdxiaowu.com/api';
 
 // 获取带认证的请求头
 const getAuthHeaders = () => {

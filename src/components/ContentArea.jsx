@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { showDesktopNotification } from '../utils/desktopNotify';
 
 // 使用当前域名，自动适应开发/生产环境
-const API_BASE = '/api';
+const API_BASE = 'https://crawdxiaowu.com/api';
 
 // 获取认证头
 const getAuthHeaders = () => {
@@ -757,6 +758,8 @@ function ContentArea({ task, scrollToMessage, onScrollToMessageClear, onTaskStat
                   return [...filtered, aiMessage];
                 });
 
+                // 桌面端通知：AI回复完成
+                showDesktopNotification('AI 回复完成', '点击查看回复内容');
                 
                 // 刷新任务状态
                 if (onTaskStatusChange) {

@@ -81,7 +81,7 @@ function Login({ onLogin }) {
     setLoading(true);
     
     try {
-      const API_BASE = '/api';
+      const API_BASE = 'https://crawdxiaowu.com/api';
       const endpoint = isRegister ? '/auth/register' : '/auth/login';
       
       const res = await fetch(`${API_BASE}${endpoint}`, {

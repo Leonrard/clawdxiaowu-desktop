@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-const API_BASE = '/api';
+const API_BASE = 'https://crawdxiaowu.com/api';
 
 // 获取带认证的请求头
 const getAuthHeaders = () => {

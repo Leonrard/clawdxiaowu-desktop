@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-const API_BASE = '/api';
+const API_BASE = 'https://crawdxiaowu.com/api';
 
 function Sidebar({ tasks, currentTask, onSelectTask, onNewTask, onTaskUpdate, onTaskDelete }) {
   const [editingTask, setEditingTask] = useState(null);

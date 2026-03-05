@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 
 // 使用后端代理API（通过nginx/https）
-const API_BASE = '/api';
+const API_BASE = 'https://crawdxiaowu.com/api';
 
 // 获取带认证的请求头
 const getAuthHeaders = () => {

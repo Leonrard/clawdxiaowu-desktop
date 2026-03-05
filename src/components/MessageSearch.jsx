@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-const API_BASE = '/api';
+const API_BASE = 'https://crawdxiaowu.com/api';
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('authToken');

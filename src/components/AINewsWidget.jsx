@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import './AINewsWidget.css';
 
-const API_BASE = '/api';
+const API_BASE = 'https://crawdxiaowu.com/api';
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('authToken');
