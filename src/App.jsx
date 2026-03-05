@@ -298,19 +298,20 @@ function App() {
   // 主界面
   return (
     <div className="app-container">
-      {/* 右上角用户栏 */}
-      <div className="fixed-top-user-bar">
-        <div 
-          className="top-user-trigger"
-          onClick={() => setShowUserMenu(!showUserMenu)}
-        >
-          <div className="user-avatar-small">
-            {username ? username.charAt(0).toUpperCase() : '?'}
+      {/* 右上角用户栏 - 仅在聊天界面显示 */}
+      {currentView === 'chat' && (
+        <div className="fixed-top-user-bar">
+          <div 
+            className="top-user-trigger"
+            onClick={() => setShowUserMenu(!showUserMenu)}
+          >
+            <div className="user-avatar-small">
+              {username ? username.charAt(0).toUpperCase() : '?'}
+            </div>
+            <span className="top-username">{username || '未设置'}</span>
           </div>
-          <span className="top-username">{username || '未设置'}</span>
-        </div>
-        
-        {showUserMenu && (
+          
+          {showUserMenu && (
           <div className="top-user-dropdown">
             <div className="dropdown-header">
               <div className="user-avatar">
@@ -364,6 +365,7 @@ function App() {
           </div>
         )}
       </div>
+      )}
 
       {/* 桌面端侧边栏 */}
       <aside className="sidebar desktop-sidebar">

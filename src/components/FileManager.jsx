@@ -419,7 +419,8 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '12px',
-    marginBottom: '16px'
+    marginBottom: '16px',
+    justifyContent: 'space-between'
   },
   backBtn: {
     padding: '8px 16px',
