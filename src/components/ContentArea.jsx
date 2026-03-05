@@ -307,6 +307,16 @@ function ContentArea({ task, scrollToMessage, onScrollToMessageClear, onTaskStat
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
 
+    // 检查文件大小 (100MB = 100 * 1024 * 1024)
+    const MAX_SIZE = 100 * 1024 * 1024;
+    for (const file of files) {
+      if (file.size > MAX_SIZE) {
+        alert(`文件 "${file.name}" 大小为 ${(file.size / 1024 / 1024).toFixed(1)}MB，超过100MB限制，请选择更小的文件`);
+        e.target.value = ''; // 清空input
+        return;
+      }
+    }
+
     setIsUploading(true);
     let uploadedAttachments = [];
 

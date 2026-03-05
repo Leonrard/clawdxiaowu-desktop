@@ -1,0 +1,38 @@
+{
+  "name": "ai-agent-workspace",
+  "version": "1.0.0",
+  "description": "AI Agent Workspace Desktop",
+  "main": "electron/main.js",
+  "author": "Leo",
+  "license": "MIT",
+  "scripts": {
+    "electron": "electron .",
+    "build:electron": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.leonard.ai-agent-workspace",
+    "productName": "AI工作台",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "public/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

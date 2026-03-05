@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-const API_BASE = 'https://crawdxiaowu.com/api';
+const API_BASE = 'https://crawdxiaowu.com';
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('authToken');
@@ -14,13 +14,22 @@ function FileManager({ onBack }) {
   const [dragOver, setDragOver] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState(new Set());
   const [showBatchBar, setShowBatchBar] = useState(false);
+  const [currentPath, setCurrentPath] = useState('');
+  const [isRoot, setIsRoot] = useState(true);
+  const [showNewFolder, setShowNewFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
 
   const fetchFiles = async () => {
+    setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/files`, { headers: { ...getAuthHeaders() } });
+      const url = currentPath 
+        ? `${API_BASE}/file-manager/api/files?path=${encodeURIComponent(currentPath)}`
+        : `${API_BASE}/file-manager/api/files`;
+      const res = await fetch(url, { headers: { ...getAuthHeaders() } });
       const data = await res.json();
-      if (data.success) {
+      if (data.files) {
         setFiles(data.files);
+        setIsRoot(data.is_root);
       }
     } catch (error) {
       console.error('获取文件列表失败:', error);
@@ -31,112 +40,111 @@ function FileManager({ onBack }) {
 
   useEffect(() => {
     fetchFiles();
-  }, []);
+  }, [currentPath]);
 
+  // 构建面包屑路径
+  const buildBreadcrumbs = () => {
+    if (!currentPath) return ['根目录'];
+    const parts = currentPath.split('/');
+    const crumbs = ['根目录'];
+    let path = '';
+    for (const part of parts) {
+      if (part) {
+        path += path ? `/${part}` : part;
+        crumbs.push(part);
+      }
+    }
+    return crumbs;
+  };
+
+  // 点击面包屑导航
+  const handleBreadcrumbClick = (index) => {
+    const crumbs = buildBreadcrumbs();
+    if (index === 0) {
+      setCurrentPath('');
+    } else {
+      const parts = currentPath.split('/');
+      setCurrentPath(parts.slice(0, index).join('/'));
+    }
+  };
+
+  // 进入文件夹
+  const handleFolderClick = (folderName) => {
+    setCurrentPath(prev => prev ? `${prev}/${folderName}` : folderName);
+    setSelectedFiles(new Set());
+  };
+
+  // 返回上级
+  const handleParentClick = () => {
+    if (!currentPath) return;
+    const parts = currentPath.split('/');
+    parts.pop();
+    setCurrentPath(parts.join('/'));
+    setSelectedFiles(new Set());
+  };
+
+  // 下载文件
   const handleDownload = async (filename) => {
     try {
-      // 使用公开下载链接，不需要认证
-      const url = `${API_BASE}/public/download/${encodeURIComponent(filename)}`;
+      const pathParam = currentPath ? `&path=${encodeURIComponent(currentPath)}` : '';
+      const url = `${API_BASE}/file-manager/api/download?file=${encodeURIComponent(filename)}${pathParam}`;
       window.open(url, '_blank');
     } catch (error) {
       alert('下载失败: ' + error.message);
     }
   };
 
-  const handleDelete = async (filename) => {
-    if (!confirm(`确定删除 ${filename}？`)) return;
+  // 删除文件/文件夹
+  const handleDelete = async (name, isFolder) => {
+    const itemType = isFolder ? '文件夹' : '文件';
+    if (!confirm(`确定删除${itemType} "${name}"？`)) return;
     
     try {
-      const res = await fetch(`${API_BASE}/files/${encodeURIComponent(filename)}`, {
-        method: 'DELETE',
-        headers: { ...getAuthHeaders() }
-      });
-      const data = await res.json();
-      if (data.success) {
-        fetchFiles();
-      } else {
-        alert(data.error || '删除失败');
-      }
-    } catch (error) {
-      alert('删除失败: ' + error.message);
-    }
-  };
-
-  // 批量删除
-  const handleBatchDelete = async () => {
-    const count = selectedFiles.size;
-    if (!confirm(`确定删除这 ${count} 个文件吗？此操作不可恢复！`)) return;
-    
-    try {
-      const res = await fetch(`${API_BASE}/files/batch-delete`, {
+      const res = await fetch(`${API_BASE}/file-manager/api/delete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ filenames: Array.from(selectedFiles) })
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders() 
+        },
+        body: JSON.stringify({ 
+          name, 
+          path: currentPath,
+          is_folder: isFolder
+        })
       });
       const data = await res.json();
       if (data.success) {
-        setSelectedFiles(new Set());
-        setShowBatchBar(false);
+        alert(data.message);
         fetchFiles();
-        alert(`成功删除 ${count} 个文件`);
       } else {
-        alert(data.message || '部分删除失败');
-        fetchFiles();
+        alert('删除失败: ' + data.message);
       }
     } catch (error) {
       alert('删除失败: ' + error.message);
     }
   };
 
-  // 选择/取消选择单个文件
-  const toggleSelect = (filename) => {
-    const newSelected = new Set(selectedFiles);
-    if (newSelected.has(filename)) {
-      newSelected.delete(filename);
-    } else {
-      newSelected.add(filename);
-    }
-    setSelectedFiles(newSelected);
-    setShowBatchBar(newSelected.size > 0);
-  };
-
-  // 全选/取消全选
-  const toggleSelectAll = () => {
-    if (selectedFiles.size === files.length) {
-      setSelectedFiles(new Set());
-      setShowBatchBar(false);
-    } else {
-      setSelectedFiles(new Set(files.map(f => f.name)));
-      setShowBatchBar(files.length > 0);
-    }
-  };
-
-  // 上传文件（支持批量上传）
+  // 上传文件
   const handleUpload = async (e) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
+    const fileList = Array.from(e.target.files);
+    if (fileList.length === 0) return;
 
     setUploading(true);
-    
-    // 构建FormData，支持多文件
     const formData = new FormData();
-    for (let i = 0; i < fileList.length; i++) {
-      formData.append('files', fileList[i]);
-    }
+    fileList.forEach(file => formData.append('files', file));
 
     try {
-      const res = await fetch(`${API_BASE}/files/upload`, {
+      const pathParam = currentPath ? `?path=${encodeURIComponent(currentPath)}` : '';
+      const res = await fetch(`${API_BASE}/file-manager/api/upload${pathParam}`, {
         method: 'POST',
         headers: { ...getAuthHeaders() },
         body: formData
       });
       const data = await res.json();
       if (data.success) {
-        const count = fileList.length;
-        alert(count === 1 ? `上传成功: ${data.file?.name}` : `成功上传 ${data.uploaded?.length || count} 个文件`);
         fetchFiles();
       } else {
-        alert(data.error || '上传失败');
+        alert('上传失败: ' + data.message);
       }
     } catch (error) {
       alert('上传失败: ' + error.message);
@@ -146,181 +154,181 @@ function FileManager({ onBack }) {
     }
   };
 
-  // 拖拽上传（支持批量）
-  const handleDrop = async (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    
-    const fileList = e.dataTransfer.files;
-    if (!fileList || fileList.length === 0) return;
-
-    setUploading(true);
-    
-    const formData = new FormData();
-    for (let i = 0; i < fileList.length; i++) {
-      formData.append('files', fileList[i]);
+  // 创建文件夹
+  const handleCreateFolder = async () => {
+    if (!newFolderName.trim()) {
+      alert('请输入文件夹名称');
+      return;
     }
-
+    
     try {
-      const res = await fetch(`${API_BASE}/files/upload`, {
+      const res = await fetch(`${API_BASE}/file-manager/api/folder`, {
         method: 'POST',
-        headers: { ...getAuthHeaders() },
-        body: formData
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders() 
+        },
+        body: JSON.stringify({ 
+          name: newFolderName.trim(),
+          path: currentPath
+        })
       });
       const data = await res.json();
       if (data.success) {
-        const count = fileList.length;
-        alert(count === 1 ? `上传成功: ${data.file?.name}` : `成功上传 ${data.uploaded?.length || count} 个文件`);
+        setShowNewFolder(false);
+        setNewFolderName('');
         fetchFiles();
       } else {
-        alert(data.error || '上传失败');
+        alert('创建失败: ' + data.message);
       }
     } catch (error) {
-      alert('上传失败: ' + error.message);
-    } finally {
-      setUploading(false);
+      alert('创建失败: ' + error.message);
     }
   };
 
-  const formatFileSize = (sizeStr) => {
-    return sizeStr;
+  // 批量删除
+  const handleBatchDelete = async () => {
+    if (!confirm(`确定删除选中的 ${selectedFiles.size} 个文件？`)) return;
+    
+    try {
+      const filesToDelete = Array.from(selectedFiles);
+      const res = await fetch(`${API_BASE}/api/files/batch-delete`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders() 
+        },
+        body: JSON.stringify({ filenames: filesToDelete })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSelectedFiles(new Set());
+        setShowBatchBar(false);
+        fetchFiles();
+      } else {
+        alert('删除失败: ' + data.message);
+      }
+    } catch (error) {
+      alert('删除失败: ' + error.message);
+    }
   };
 
-  if (loading) {
-    return (
-      <div style={{ padding: '40px', textAlign: 'center', color: '#94a3b8' }}>
-        加载中...
-      </div>
-    );
-  }
+  // 选中/取消选中
+  const toggleSelect = (filename) => {
+    setSelectedFiles(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(filename)) {
+        newSet.delete(filename);
+      } else {
+        newSet.add(filename);
+      }
+      return newSet;
+    });
+  };
+
+  // 全选
+  const handleSelectAll = () => {
+    if (selectedFiles.size === files.filter(f => f.is_file).length) {
+      setSelectedFiles(new Set());
+    } else {
+      setSelectedFiles(new Set(files.filter(f => f.is_file).map(f => f.name)));
+    }
+  };
 
   return (
-    <div className="file-manager" style={{
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      overflow: 'hidden'
-    }}>
-      {/* 头部导航 */}
-      <div className="file-header" style={{
-        flexShrink: 0
-      }}>
-        <button className="back-btn" onClick={onBack}>
-          ← 返回
+    <div style={styles.container}>
+      {/* 顶部栏 */}
+      <div style={styles.header}>
+        <button onClick={onBack} style={styles.backBtn}>← 返回</button>
+        <h2 style={styles.title}>📁 文件管理器</h2>
+        <button 
+          onClick={() => setShowNewFolder(true)} 
+          style={styles.newFolderBtn}
+        >
+          + 新建文件夹
         </button>
-        <h2 className="header-title">📁 文件管理器</h2>
-        <div className="header-placeholder"></div>
       </div>
 
-      {/* 批量操作栏 */}
-      {showBatchBar && (
-        <div className="batch-toolbar" style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '12px 16px',
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-          borderRadius: '8px',
-          marginBottom: '12px',
-          color: 'white'
-        }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-            <input 
-              type="checkbox" 
-              checked={selectedFiles.size === files.length && files.length > 0}
-              onChange={toggleSelectAll}
-              style={{ width: '18px', height: '18px' }}
-            />
-            <span>已选择 {selectedFiles.size} 个文件</span>
-          </label>
-          <button 
-            onClick={handleBatchDelete}
-            style={{
-              padding: '8px 16px',
-              background: '#ff4757',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '14px'
-            }}
-          >
-            🗑️ 批量删除
+      {/* 面包屑导航 */}
+      <div style={styles.breadcrumb}>
+        {buildBreadcrumbs().map((crumb, index) => (
+          <span key={index}>
+            {index > 0 && <span style={styles.breadcrumbSep}>/</span>}
+            <span 
+              style={index === buildBreadcrumbs().length - 1 ? styles.breadcrumbCurrent : styles.breadcrumbLink}
+              onClick={() => handleBreadcrumbClick(index)}
+            >
+              {crumb}
+            </span>
+          </span>
+        ))}
+        {!isRoot && (
+          <button onClick={handleParentClick} style={styles.parentBtn}>
+            ↑ 返回上级
           </button>
-        </div>
-      )}
-
-      {/* 上传区域 */}
-      <div 
-        className={`upload-zone ${dragOver ? 'drag-over' : ''} ${uploading ? 'uploading' : ''}`}
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={handleDrop}
-      >
-        {uploading ? (
-          <div className="upload-loading">
-            <span className="upload-spinner"></span>
-            <span>正在上传...</span>
-          </div>
-        ) : (
-          <>
-            <div className="upload-icon">📤</div>
-            <div className="upload-text">
-              <span>拖拽文件到这里（支持多文件），或</span>
-              <label className="upload-btn">
-                选择文件
-                <input 
-                  type="file" 
-                  onChange={handleUpload} 
-                  accept="*"
-                  multiple
-                  hidden 
-                />
-              </label>
-            </div>
-          </>
         )}
       </div>
 
       {/* 文件列表 */}
-      <div className="file-list">
-        {files.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-icon">📂</div>
-            <div className="empty-text">暂无文件</div>
-          </div>
+      <div style={styles.fileList}>
+        {loading ? (
+          <div style={styles.loading}>加载中...</div>
+        ) : files.length === 0 ? (
+          <div style={styles.empty}>文件夹为空</div>
         ) : (
-          files.map((file, index) => (
-            <div key={index} className="file-item">
-              <div className="file-checkbox" style={{ marginRight: '12px' }}>
+          files.map((file) => (
+            <div 
+              key={file.name} 
+              style={{
+                ...styles.fileItem,
+                ...(selectedFiles.has(file.name) ? styles.fileItemSelected : {})
+              }}
+              onClick={() => {
+                if (file.is_folder) {
+                  handleFolderClick(file.name);
+                }
+              }}
+            >
+              {/* 选中框 */}
+              {file.is_file && (
                 <input 
                   type="checkbox" 
                   checked={selectedFiles.has(file.name)}
                   onChange={() => toggleSelect(file.name)}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  onClick={(e) => e.stopPropagation()}
+                  style={styles.checkbox}
                 />
-              </div>
-              <div className="file-info">
-                <div className="file-icon">📄</div>
-                <div className="file-details">
-                  <div className="file-name" title={file.name}>{file.name}</div>
-                  <div className="file-meta">{file.size} · {file.time}</div>
-                </div>
-              </div>
-              <div className="file-actions">
+              )}
+              
+              {/* 图标 */}
+              <span style={styles.fileIcon}>
+                {file.is_parent ? '↩️' : file.is_folder ? '📁' : '📄'}
+              </span>
+              
+              {/* 名称 */}
+              <span style={styles.fileName}>{file.name}</span>
+              
+              {/* 大小 */}
+              <span style={styles.fileSize}>{file.size}</span>
+              
+              {/* 时间 */}
+              <span style={styles.fileTime}>{file.time}</span>
+              
+              {/* 操作按钮 */}
+              <div style={styles.fileActions}>
+                {file.is_file && (
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); handleDownload(file.name); }}
+                    style={styles.actionBtn}
+                  >
+                    下载
+                  </button>
+                )}
                 <button 
-                  className="file-action-btn download"
-                  onClick={() => handleDownload(file.name)}
-                  title="下载"
+                  onClick={(e) => { e.stopPropagation(); handleDelete(file.name, file.is_folder); }}
+                  style={styles.deleteBtn}
                 >
-                  ⬇️
-                </button>
-                <button 
-                  className="file-action-btn delete"
-                  onClick={() => handleDelete(file.name)}
-                  title="删除"
-                >
-                  🗑️
+                  删除
                 </button>
               </div>
             </div>
@@ -328,215 +336,315 @@ function FileManager({ onBack }) {
         )}
       </div>
 
-      <style>{`
-        .file-manager {
-          padding: 20px;
-          max-width: 800px;
-          margin: 0 auto;
-        }
-        .file-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 16px 20px;
-          margin: -20px -20px 20px -20px;
-          background: var(--bg-card);
-          border-bottom: 1px solid var(--border);
-        }
-        .back-btn {
-          padding: 8px 16px;
-          background: var(--bg-hover);
-          border: 1px solid var(--border);
-          border-radius: 6px;
-          color: var(--text-primary);
-          cursor: pointer;
-          font-size: 14px;
-          transition: all 0.15s;
-        }
-        .back-btn:hover {
-          background: var(--primary);
-          color: white;
-          border-color: var(--primary);
-        }
-        .header-title {
-          font-size: 18px;
-          font-weight: 600;
-          color: var(--text-primary);
-        }
-        .header-placeholder {
-          width: 70px;
-        }
-        .upload-zone {
-          border: 2px dashed var(--border);
-          border-radius: 12px;
-          padding: 20px;
-          text-align: center;
-          transition: all 0.2s;
-          background: var(--bg-hover);
-          margin-bottom: 16px;
-          flex-shrink: 0;
-        }
-        .upload-zone.drag-over {
-          border-color: var(--primary);
-          background: rgba(99, 102, 241, 0.1);
-        }
-        .upload-zone.uploading {
-          opacity: 0.7;
-          pointer-events: none;
-        }
-        .upload-icon {
-          font-size: 48px;
-          margin-bottom: 12px;
-        }
-        .upload-text {
-          color: var(--text-secondary);
-          font-size: 14px;
-        }
-        .upload-btn {
-          color: var(--primary);
-          cursor: pointer;
-          text-decoration: underline;
-          margin-left: 4px;
-        }
-        .upload-btn:hover {
-          color: var(--primary-hover);
-        }
-        .upload-loading {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          color: var(--text-secondary);
-        }
-        .upload-spinner {
-          width: 20px;
-          height: 20px;
-          border: 2px solid var(--border);
-          border-top-color: var(--primary);
-          border-radius: 50%;
-          animation: spin 1s linear infinite;
-        }
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-        .file-list {
-          background: var(--bg-card);
-          border-radius: 12px;
-          overflow: hidden;
-          max-height: calc(100vh - 350px);
-          overflow-y: auto;
-          -webkit-overflow-scrolling: touch;
-        }
-        .empty-state {
-          padding: 40px 20px;
-          text-align: center;
-          color: var(--text-muted);
-        }
+      {/* 上传区域 */}
+      <div 
+        style={{
+          ...styles.uploadArea,
+          ...(dragOver ? styles.uploadAreaDragOver : {})
+        }}
+        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          const fileInput = document.getElementById('fileUpload');
+          if (fileInput) fileInput.files = e.dataTransfer.files;
+          handleUpload({ target: fileInput });
+        }}
+      >
+        <input
+          id="fileUpload"
+          type="file"
+          multiple
+          onChange={handleUpload}
+          style={styles.fileInput}
+        />
+        <label htmlFor="fileUpload" style={styles.uploadLabel}>
+          {uploading ? '上传中...' : '点击或拖拽文件到这里上传'}
+        </label>
+      </div>
 
-        /* 移动端适配 */
-        @media (max-width: 480px) {
-          .file-manager {
-            padding: 12px;
-          }
-          .file-header {
-            padding: 12px;
-            margin: -12px -12px 12px -12px;
-          }
-          .upload-zone {
-            padding: 16px;
-          }
-          .file-list {
-            max-height: calc(100vh - 250px);
-          }
-          .file-item {
-            padding: 12px;
-          }
-          .file-name {
-            max-width: 150px;
-          }
-        }
-        .empty-icon {
-          font-size: 48px;
-          margin-bottom: 12px;
-          opacity: 0.5;
-        }
-        .file-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 16px 20px;
-          border-bottom: 1px solid var(--border);
-          transition: background 0.15s;
-          flex-shrink: 0;
-        }
-        .file-item:last-child {
-          border-bottom: none;
-        }
-        .file-item:hover {
-          background: var(--bg-hover);
-        }
-        .file-info {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex: 1;
-          min-width: 0;
-        }
-        .file-icon {
-          font-size: 24px;
-          flex-shrink: 0;
-        }
-        .file-details {
-          min-width: 0;
-        }
-        .file-name {
-          font-weight: 500;
-          color: var(--text-primary);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .file-meta {
-          font-size: 12px;
-          color: var(--text-muted);
-          margin-top: 2px;
-        }
-        .file-actions {
-          display: flex;
-          gap: 8px;
-          flex-shrink: 0;
-        }
-        .file-action-btn {
-          width: 32px;
-          height: 32px;
-          border: none;
-          border-radius: 6px;
-          cursor: pointer;
-          font-size: 14px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: all 0.15s;
-        }
-        .file-action-btn.download {
-          background: var(--bg-hover);
-          color: var(--text-secondary);
-        }
-        .file-action-btn.download:hover {
-          background: var(--primary);
-          color: white;
-        }
-        .file-action-btn.delete {
-          background: var(--bg-hover);
-          color: var(--text-secondary);
-        }
-        .file-action-btn.delete:hover {
-          background: #ef4444;
-          color: white;
-        }
-      `}</style>
+      {/* 批量删除栏 */}
+      {selectedFiles.size > 0 && (
+        <div style={styles.batchBar}>
+          <span>已选择 {selectedFiles.size} 个文件</span>
+          <button onClick={handleBatchDelete} style={styles.batchDeleteBtn}>
+            批量删除
+          </button>
+          <button onClick={() => setSelectedFiles(new Set())} style={styles.cancelBtn}>
+            取消
+          </button>
+        </div>
+      )}
+
+      {/* 新建文件夹弹窗 */}
+      {showNewFolder && (
+        <div style={styles.modal}>
+          <div style={styles.modalContent}>
+            <h3>新建文件夹</h3>
+            <input
+              type="text"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder="输入文件夹名称"
+              style={styles.modalInput}
+              autoFocus
+              onKeyDown={(e) => e.key === 'Enter' && handleCreateFolder()}
+            />
+            <div style={styles.modalBtns}>
+              <button onClick={handleCreateFolder} style={styles.modalBtnPrimary}>
+                创建
+              </button>
+              <button onClick={() => { setShowNewFolder(false); setNewFolderName(''); }} style={styles.modalBtn}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+const styles = {
+  container: {
+    padding: '20px',
+    height: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    background: 'var(--bg-primary)',
+    overflow: 'hidden'
+  },
+  header: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    marginBottom: '16px'
+  },
+  backBtn: {
+    padding: '8px 16px',
+    background: 'var(--bg-secondary)',
+    border: '1px solid var(--border)',
+    borderRadius: '8px',
+    color: 'var(--text-primary)',
+    cursor: 'pointer'
+  },
+  title: {
+    flex: 1,
+    margin: 0,
+    color: 'var(--text-primary)'
+  },
+  newFolderBtn: {
+    padding: '8px 16px',
+    background: 'var(--primary)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '8px',
+    cursor: 'pointer'
+  },
+  breadcrumb: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '12px',
+    background: 'var(--bg-secondary)',
+    borderRadius: '8px',
+    marginBottom: '16px',
+    flexWrap: 'wrap'
+  },
+  breadcrumbLink: {
+    color: 'var(--primary)',
+    cursor: 'pointer'
+  },
+  breadcrumbCurrent: {
+    color: 'var(--text-primary)',
+    fontWeight: 'bold'
+  },
+  breadcrumbSep: {
+    color: 'var(--text-secondary)'
+  },
+  parentBtn: {
+    marginLeft: 'auto',
+    padding: '4px 12px',
+    background: 'var(--bg-hover)',
+    border: '1px solid var(--border)',
+    borderRadius: '4px',
+    cursor: 'pointer',
+    color: 'var(--text-primary)'
+  },
+  fileList: {
+    flex: 1,
+    overflow: 'auto',
+    background: 'var(--bg-secondary)',
+    borderRadius: '8px'
+  },
+  loading: {
+    padding: '40px',
+    textAlign: 'center',
+    color: 'var(--text-secondary)'
+  },
+  empty: {
+    padding: '40px',
+    textAlign: 'center',
+    color: 'var(--text-secondary)'
+  },
+  fileItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    padding: '12px 16px',
+    borderBottom: '1px solid var(--border)',
+    cursor: 'pointer',
+    transition: 'background 0.2s'
+  },
+  fileItemSelected: {
+    background: 'rgba(99, 102, 241, 0.1)'
+  },
+  checkbox: {
+    width: '18px',
+    height: '18px',
+    cursor: 'pointer'
+  },
+  fileIcon: {
+    fontSize: '20px'
+  },
+  fileName: {
+    flex: 1,
+    color: 'var(--text-primary)',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  fileSize: {
+    width: '80px',
+    color: 'var(--text-secondary)',
+    fontSize: '14px'
+  },
+  fileTime: {
+    width: '120px',
+    color: 'var(--text-secondary)',
+    fontSize: '14px'
+  },
+  fileActions: {
+    display: 'flex',
+    gap: '8px'
+  },
+  actionBtn: {
+    padding: '4px 12px',
+    background: 'var(--primary)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer',
+    fontSize: '12px'
+  },
+  deleteBtn: {
+    padding: '4px 12px',
+    background: '#ef4444',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer',
+    fontSize: '12px'
+  },
+  uploadArea: {
+    marginTop: '16px',
+    padding: '24px',
+    border: '2px dashed var(--border)',
+    borderRadius: '8px',
+    textAlign: 'center',
+    transition: 'border-color 0.2s'
+  },
+  uploadAreaDragOver: {
+    borderColor: 'var(--primary)',
+    background: 'rgba(99, 102, 241, 0.05)'
+  },
+  fileInput: {
+    display: 'none'
+  },
+  uploadLabel: {
+    color: 'var(--text-secondary)',
+    cursor: 'pointer'
+  },
+  batchBar: {
+    position: 'fixed',
+    bottom: '20px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    padding: '12px 24px',
+    background: 'var(--primary)',
+    color: 'white',
+    borderRadius: '8px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '16px',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+  },
+  batchDeleteBtn: {
+    padding: '8px 16px',
+    background: '#ef4444',
+    color: 'white',
+    border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer'
+  },
+  cancelBtn: {
+    padding: '8px 16px',
+    background: 'transparent',
+    color: 'white',
+    border: '1px solid white',
+    borderRadius: '4px',
+    cursor: 'pointer'
+  },
+  modal: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    background: 'rgba(0,0,0,0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000
+  },
+  modalContent: {
+    background: 'var(--bg-secondary)',
+    padding: '24px',
+    borderRadius: '12px',
+    minWidth: '300px'
+  },
+  modalInput: {
+    width: '100%',
+    padding: '12px',
+    margin: '16px 0',
+    border: '1px solid var(--border)',
+    borderRadius: '8px',
+    background: 'var(--bg-primary)',
+    color: 'var(--text-primary)',
+    fontSize: '14px'
+  },
+  modalBtns: {
+    display: 'flex',
+    gap: '12px',
+    justifyContent: 'flex-end'
+  },
+  modalBtn: {
+    padding: '8px 16px',
+    background: 'var(--bg-hover)',
+    border: '1px solid var(--border)',
+    borderRadius: '8px',
+    cursor: 'pointer',
+    color: 'var(--text-primary)'
+  },
+  modalBtnPrimary: {
+    padding: '8px 16px',
+    background: 'var(--primary)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '8px',
+    cursor: 'pointer'
+  }
+};
 
 export default FileManager;
