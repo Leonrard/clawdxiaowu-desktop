@@ -19,6 +19,11 @@ function FileManager({ onBack }) {
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [showMoveModal, setShowMoveModal] = useState(false);
+  const [showCopyModal, setShowCopyModal] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [targetFolder, setTargetFolder] = useState('');
+  const [showFolderList, setShowFolderList] = useState(false);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -120,6 +125,90 @@ function FileManager({ onBack }) {
     } catch (error) {
       alert('删除失败: ' + error.message);
     }
+  };
+
+  // 移动文件/文件夹
+  const handleMove = async () => {
+    if (!targetFolder.trim()) {
+      alert('请选择目标文件夹');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/file-manager/api/move`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders() 
+        },
+        body: JSON.stringify({ 
+          name: selectedItem?.name, 
+          path: currentPath,
+          target: targetFolder,
+          is_folder: selectedItem?.is_folder
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('移动成功');
+        setShowMoveModal(false);
+        setSelectedItem(null);
+        setTargetFolder('');
+        fetchFiles();
+      } else {
+        alert('移动失败: ' + data.message);
+      }
+    } catch (error) {
+      alert('移动失败: ' + error.message);
+    }
+  };
+
+  // 复制文件/文件夹
+  const handleCopy = async () => {
+    if (!targetFolder.trim()) {
+      alert('请选择目标文件夹');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/file-manager/api/copy`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...getAuthHeaders() 
+        },
+        body: JSON.stringify({ 
+          name: selectedItem?.name, 
+          path: currentPath,
+          target: targetFolder,
+          is_folder: selectedItem?.is_folder
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('复制成功');
+        setShowCopyModal(false);
+        setSelectedItem(null);
+        setTargetFolder('');
+        fetchFiles();
+      } else {
+        alert('复制失败: ' + data.message);
+      }
+    } catch (error) {
+      alert('复制失败: ' + error.message);
+    }
+  };
+
+  // 打开移动弹窗
+  const openMoveModal = (file) => {
+    setSelectedItem(file);
+    setTargetFolder(currentPath);
+    setShowMoveModal(true);
+  };
+
+  // 打开复制弹窗
+  const openCopyModal = (file) => {
+    setSelectedItem(file);
+    setTargetFolder(currentPath);
+    setShowCopyModal(true);
   };
 
   const handleUpload = async (e) => {
@@ -307,6 +396,20 @@ function FileManager({ onBack }) {
               <span className="file-meta" style={styles.fileTime}>{file.time}</span>
               
               <div style={styles.fileActions}>
+                <button 
+                  onClick={(e) => { e.stopPropagation(); openMoveModal(file); }}
+                  style={styles.iconBtn}
+                  title="移动"
+                >
+                  ✂️
+                </button>
+                <button 
+                  onClick={(e) => { e.stopPropagation(); openCopyModal(file); }}
+                  style={styles.iconBtn}
+                  title="复制"
+                >
+                  📋
+                </button>
                 {file.is_file && (
                   <button 
                     onClick={(e) => { e.stopPropagation(); handleDownload(file.name); }}
@@ -386,6 +489,64 @@ function FileManager({ onBack }) {
                 创建
               </button>
               <button onClick={() => { setShowNewFolder(false); setNewFolderName(''); }} style={styles.modalBtn}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 移动弹窗 */}
+      {showMoveModal && (
+        <div style={styles.modal}>
+          <div style={styles.modalContent}>
+            <h3>移动 {selectedItem?.name}</h3>
+            <input
+              type="text"
+              value={targetFolder}
+              onChange={(e) => setTargetFolder(e.target.value)}
+              placeholder="目标文件夹路径（如：mermaid_images）"
+              style={styles.modalInput}
+              autoFocus
+              onKeyDown={(e) => e.key === 'Enter' && handleMove()}
+            />
+            <p style={{fontSize:'12px',color:'var(--text-secondary)',marginBottom:'12px'}}>
+              当前目录: {currentPath || '根目录'}
+            </p>
+            <div style={styles.modalBtns}>
+              <button onClick={handleMove} style={styles.modalBtnPrimary}>
+                移动
+              </button>
+              <button onClick={() => { setShowMoveModal(false); setSelectedItem(null); setTargetFolder(''); }} style={styles.modalBtn}>
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 复制弹窗 */}
+      {showCopyModal && (
+        <div style={styles.modal}>
+          <div style={styles.modalContent}>
+            <h3>复制 {selectedItem?.name}</h3>
+            <input
+              type="text"
+              value={targetFolder}
+              onChange={(e) => setTargetFolder(e.target.value)}
+              placeholder="目标文件夹路径（如：mermaid_images）"
+              style={styles.modalInput}
+              autoFocus
+              onKeyDown={(e) => e.key === 'Enter' && handleCopy()}
+            />
+            <p style={{fontSize:'12px',color:'var(--text-secondary)',marginBottom:'12px'}}>
+              当前目录: {currentPath || '根目录'}
+            </p>
+            <div style={styles.modalBtns}>
+              <button onClick={handleCopy} style={styles.modalBtnPrimary}>
+                复制
+              </button>
+              <button onClick={() => { setShowCopyModal(false); setSelectedItem(null); setTargetFolder(''); }} style={styles.modalBtn}>
                 取消
               </button>
             </div>
