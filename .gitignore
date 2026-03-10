@@ -1,2 +1,8 @@
 node_modules/
-*.exe
+dist/
+release/
+*.log
+.DS_Store
+.vite/
+.cache/
+assets/
